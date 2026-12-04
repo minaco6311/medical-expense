@@ -1,0 +1,41 @@
+# 医療費集計ノート（医療費控除用）
+
+家族の医療費を暦年ごとに管理し、確定申告の準備に使うローカルアプリです。
+
+## ローカル起動
+
+Docker DesktopとDocker Composeを使用します。プロジェクトのディレクトリで、初回のみ `cp .env.example .env` を実行します。国税庁の参考原本 Ver.3.1 は `references/input-01.xlsx` に置きます。保管場所が違う場合は `.env` の `TAX_TEMPLATE_HOST` で指定できます。
+
+```sh
+docker compose up -d --build --wait
+docker compose exec -T php php artisan migrate --force
+```
+
+Chromeで [医療費集計ノート](http://localhost:18724) を開きます。ポートを変える場合は `MEDICAL_PORT`、`APP_URL`、`GOOGLE_REDIRECT_URI` を合わせて変更してください。
+
+認証操作を合成データで確認する場合は、`.env` で `MEDICAL_DEMO_AUTH=true` を設定し、`docker compose up -d --wait` でPHPコンテナに反映します。合成データの投入は `docker compose exec -T php php artisan db:seed` で行います。
+
+停止は `docker compose stop` です。MySQLと非公開Storageには専用の永続ボリュームを使います。
+
+## Google認証
+
+利用者がGoogle Cloudでウェブアプリ用OAuthクライアントを作り、承認済みリダイレクトURIに `http://localhost:18724/auth/google/callback` を登録します。このプロジェクトのローカルの `.env` に以下を設定して `docker compose up -d --wait` で反映します。
+
+| 設定 | 値 |
+| --- | --- |
+| `GOOGLE_CLIENT_ID` | 作成したウェブアプリ用クライアントID |
+| `GOOGLE_CLIENT_SECRET` | 対応するクライアントシークレット |
+| `GOOGLE_REDIRECT_URI` | Google側で登録したURIと同じ値 |
+| `GOOGLE_ALLOWED_EMAILS` | 利用を許可するメールアドレスのカンマ区切り |
+| `MEDICAL_DEMO_AUTH` | `false` |
+
+Googleログインの疎通はChromeで確認します。メール検証と許可リストの自動テストにはモックを使用します。
+
+## 開発とテスト
+
+Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、PHPUnit 12をDocker Composeで実行します。
+
+```sh
+docker compose config --quiet
+docker compose exec -T php vendor/bin/phpunit
+```

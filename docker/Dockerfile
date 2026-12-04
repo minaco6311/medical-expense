@@ -25,14 +25,15 @@ RUN npm run build
 
 FROM runtime AS app
 COPY --chown=root:www-data app/ ./
-COPY --from=php-dependencies /app/vendor ./vendor
-COPY --from=frontend /app/public/build ./public/build
-COPY docker/entrypoint.sh /usr/local/bin/medical-expense-entrypoint
-COPY docker/php.ini /usr/local/etc/php/conf.d/medical-expense.ini
 RUN chmod -R a+rX /app \
-    && chmod 755 /usr/local/bin/medical-expense-entrypoint \
     && mkdir -p bootstrap/cache \
     && chown www-data:www-data bootstrap/cache
+COPY --from=php-dependencies /app/vendor ./vendor
+COPY --from=php-dependencies /app/composer.lock ./composer.lock
+COPY --from=frontend /app/public/build ./public/build
+COPY --from=frontend /app/package-lock.json ./package-lock.json
+COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/medical-expense-entrypoint
+COPY docker/php.ini /usr/local/etc/php/conf.d/medical-expense.ini
 ENTRYPOINT ["medical-expense-entrypoint"]
 CMD ["php-fpm", "-F"]
 

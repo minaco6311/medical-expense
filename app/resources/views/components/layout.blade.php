@@ -1,0 +1,32 @@
+@props(['title' => null])
+<!doctype html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ $title ? $title.' | ' : '' }}{{ config('app.name') }}</title>
+    @vite('resources/js/app.js')
+</head>
+<body>
+    <header>
+        <p><a href="{{ route('home') }}">{{ config('app.name') }}</a></p>
+        @auth
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <span>{{ auth()->user()->name }} さん</span>
+                <button type="submit">ログアウト</button>
+            </form>
+        @endauth
+    </header>
+
+    <main>
+        @if (session('status'))
+            <p role="status">{{ session('status') }}</p>
+        @endif
+
+        {{ $slot }}
+    </main>
+</body>
+</html>

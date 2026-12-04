@@ -42,7 +42,10 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_REDIRECT_URI: ${GOOGLE_REDIRECT_URI:-http://localhost:18724/auth/google/callback}
       GOOGLE_ALLOWED_EMAILS: ${GOOGLE_ALLOWED_EMAILS:-}
-      MEDICAL_RECEIPT_DISK: ${MEDICAL_RECEIPT_DISK:-local}
+      PRIVATE_STORAGE_DISK: ${PRIVATE_STORAGE_DISK:-local}
+      PRIVATE_STORAGE_PREFIX: ${PRIVATE_STORAGE_PREFIX:-private}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
+      AWS_BUCKET: ${AWS_BUCKET:-}
       MEDICAL_TAX_TEMPLATE: /run/medical-expense/iryouhi_form_v3.1.xlsx
     volumes:
       - storage:/app/storage

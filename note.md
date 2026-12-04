@@ -139,3 +139,10 @@ python3 scripts/auto-dev.py --resume medical-expense --keep-awake
 - 既存テンプレートを基に、専用Composeプロジェクト `medical-expense-local` と専用MySQL・Storageボリュームを追加した。既定URLは `http://localhost:18724`。ループバックのみに公開し、ポートは `MEDICAL_PORT` で変更できる。原本は実行時に読み取り専用マウントする。
 - 予定する検証はCompose設定、ビルド・起動、migration・seed、PHPUnit、実Tesseract、Playwright。Excel出力はZIP内の対象セルを更新し、生成物を原本とローカルで比較する。暗号化ZIPはPHP ZipArchiveのAES対応を利用する。
 - 確認済みはCLI疎通、原本構造、Compose設定、起動スクリプト構文。Docker Desktopにアクセスできることを確認した。コンテナ実動作と依存バージョンは工程2の検証対象。
+
+### 工程2 認証と保存基盤
+
+- 工程1の保存地点は `e490b91`。Claude Codeが一時コピーでGoogle OAuth、許可リスト、ダミー認証、所有者モデル、初期migrationと合成seed、認証テストを実装した。Codexが差分レビュー、Docker配線、S3アダプターの依存宣言、依存ロック、テストの統合修正を担当した。
+- 初回のPHPUnitはメソッド名の衝突で中断した。修正後、Composeから渡された環境値がテスト値より先に参照され、専用の開発DBにテストが接続して合成seedの件数が0になった。テスト起動前に全環境ソースをSQLiteインメモリへ固定し、接続条件を検査してからテストを開始するよう変更した。ログ検証は同梱のMonologで実施した。合成seedを復旧した。
+- PHPUnit 42件・254アサーション成功。OAuthはHTTPモック。PHP 8.4.28、Laravel 13.45.0、MySQL 8.4.13、Nginx 1.28.3、Node.js 22.23.5で動作を確認。Compose起動、migration、seed、HTTP応答、再起動後のDBと非公開Storageの永続化を確認した。Tesseractのeng/jpn/osdとZipArchiveのAES-256対応を確認した。Google実認証と実領収書による確認は未実施。
+- ローカルコミットの件名は「工程2 認証と保存基盤を保存」。READMEに起動・停止・Google設定・テストコマンドを追加した。
