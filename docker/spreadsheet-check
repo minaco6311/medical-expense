@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+work_dir="$(mktemp -d /tmp/medical-expense-xlsx.XXXXXXXX)"
+cat > "$work_dir/input.xlsx"
+mkdir "$work_dir/recalculated"
+libreoffice -env:UserInstallation="file://$work_dir/profile" --headless \
+    --convert-to 'xlsx:Calc MS Excel 2007 XML' --outdir "$work_dir/recalculated" "$work_dir/input.xlsx" >&2
+python3 - "$work_dir/recalculated/input.xlsx" <<'PY'
+import json
+import sys
+from xml.etree import ElementTree
+from zipfile import ZipFile
+
+namespace = {'x': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+with ZipFile(sys.argv[1]) as workbook:
+    sheet = ElementTree.fromstring(workbook.read('xl/worksheets/sheet1.xml'))
+    totals = {
+        cell_id: sheet.findtext(f'.//x:c[@r="{cell_id}"]/x:v', namespaces=namespace)
+        for cell_id in ('C3', 'C4')
+    }
+if any(value is None for value in totals.values()):
+    raise SystemExit('Unable to read recalculated C3 and C4.')
+print(json.dumps(totals))
+PY

@@ -146,3 +146,10 @@ python3 scripts/auto-dev.py --resume medical-expense --keep-awake
 - 初回のPHPUnitはメソッド名の衝突で中断した。修正後、Composeから渡された環境値がテスト値より先に参照され、専用の開発DBにテストが接続して合成seedの件数が0になった。テスト起動前に全環境ソースをSQLiteインメモリへ固定し、接続条件を検査してからテストを開始するよう変更した。ログ検証は同梱のMonologで実施した。合成seedを復旧した。
 - PHPUnit 42件・254アサーション成功。OAuthはHTTPモック。PHP 8.4.28、Laravel 13.45.0、MySQL 8.4.13、Nginx 1.28.3、Node.js 22.23.5で動作を確認。Compose起動、migration、seed、HTTP応答、再起動後のDBと非公開Storageの永続化を確認した。Tesseractのeng/jpn/osdとZipArchiveのAES-256対応を確認した。Google実認証と実領収書による確認は未実施。
 - ローカルコミットの件名は「工程2 認証と保存基盤を保存」。READMEに起動・停止・Google設定・テストコマンドを追加した。
+
+### 工程3 家族と医療機関
+
+- 工程2の保存地点は `f7e43f9`。Claude Codeが家族・医療機関のモデル、マイグレーション、管理画面、正規化検索と候補選択、テストを実装した。所有者付き複合外部キーの参照先とバックアップ用UUIDを用意した。CodexがExcel用名称の空欄判定と候補検索エラーの処理を整えた。
+- 専用MySQLでマイグレーションと合成seed成功。PHPUnit累計98件・507アサーション成功。375pxのPlaywrightで家族の追加、全半角・空白を正規化した検索、別合成アカウントで同じ結果が返らないことを確認した。A03の過去記録参照はこの工程の合成関連テストで検証し、実際の医療費との結合は工程4で確認する。
+- 専用Composeの受入プロファイルにPlaywrightとLibreOfficeを追加。Chromiumでローカルのsecure contextを確認した。LibreOfficeは原本由来の一時コピーに合成金額を入れ、合計を再計算できることを確認した。Tesseractで日本語の合成画像を読めることも確認した。アプリ出力とアプリOCR候補の検証は後続工程で実施する。
+- 工程2で確定したComposerとnpmの依存を監査し、報告された脆弱性は0件。工程3のローカルコミットの件名は「工程3 家族と医療機関を保存」。

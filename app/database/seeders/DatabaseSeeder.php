@@ -19,7 +19,14 @@ class DatabaseSeeder extends Seeder
         }
 
         foreach (array_keys(DemoAccounts::ACCOUNTS) as $key) {
-            DemoAccounts::user($key)->calendarYears()->firstOrCreate(['year' => (int) now()->year]);
+            $user = DemoAccounts::user($key);
+            $user->calendarYears()->firstOrCreate(['year' => (int) now()->year]);
+
+            // 架空の家族・医療機関（合成データ）。
+            $user->familyMembers()->firstOrCreate(['name' => '合成 本人'], ['color' => '#4a90d9']);
+            $user->familyMembers()->firstOrCreate(['name' => '合成 家族'], ['color' => '#d94a7a']);
+            $user->medicalProviders()->firstOrCreate(['name' => '合成クリニック'], ['type' => 'hospital']);
+            $user->medicalProviders()->firstOrCreate(['name' => '合成薬局'], ['type' => 'pharmacy']);
         }
     }
 }

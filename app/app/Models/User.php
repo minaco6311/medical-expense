@@ -38,4 +38,16 @@ class User extends Authenticatable
     {
         return $this->hasMany(CalendarYear::class, 'owner_id');
     }
+
+    /** @return HasMany<FamilyMember, $this> */
+    public function familyMembers(): HasMany
+    {
+        return $this->hasMany(FamilyMember::class, 'owner_id');
+    }
+
+    /** @return HasMany<MedicalProvider, $this> */
+    public function medicalProviders(): HasMany
+    {
+        return $this->hasMany(MedicalProvider::class, 'owner_id');
+    }
 }

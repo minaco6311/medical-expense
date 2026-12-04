@@ -13,6 +13,13 @@
     <header>
         <p><a href="{{ route('home') }}">{{ config('app.name') }}</a></p>
         @auth
+            <nav aria-label="メインメニュー">
+                <ul>
+                    <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>ホーム</a></li>
+                    <li><a href="{{ route('family-members.index') }}" @if (request()->routeIs('family-members.*')) aria-current="page" @endif>家族</a></li>
+                    <li><a href="{{ route('medical-providers.index') }}" @if (request()->routeIs('medical-providers.*')) aria-current="page" @endif>医療機関</a></li>
+                </ul>
+            </nav>
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <span>{{ auth()->user()->name }} さん</span>

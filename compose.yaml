@@ -64,6 +64,23 @@ services:
       - php
     ports:
       - "127.0.0.1:${MEDICAL_PORT:-18724}:8080"
+  browser:
+    profiles: [acceptance]
+    build:
+      context: .
+      dockerfile: docker/Browser.Dockerfile
+    network_mode: service:web
+    working_dir: /opt/medical-expense
+    init: true
+    volumes:
+      - ./app/tests/browser:/opt/medical-expense/tests:ro
+    command: [tests/acceptance.mjs]
+  spreadsheet-check:
+    profiles: [acceptance]
+    build:
+      context: .
+      dockerfile: docker/SpreadsheetCheck.Dockerfile
+    network_mode: none
 volumes:
   database:
   storage:
