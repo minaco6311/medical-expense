@@ -6,6 +6,9 @@ vendor/
 !.env.example
 *.key
 *.pem
+*.xlsx
+*.zip
+*.sql
 /app/storage/
 /app/bootstrap/cache/*.php
 /app/public/build/

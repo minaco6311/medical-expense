@@ -47,6 +47,9 @@ services:
       AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-}
       AWS_BUCKET: ${AWS_BUCKET:-}
       MEDICAL_TAX_TEMPLATE: /run/medical-expense/iryouhi_form_v3.1.xlsx
+      RECEIPT_MAX_BYTES: ${RECEIPT_MAX_BYTES:-10485760}
+      RECEIPT_MAX_PIXELS: ${RECEIPT_MAX_PIXELS:-40000000}
+      RECEIPT_PREVIEW_EDGE: ${RECEIPT_PREVIEW_EDGE:-1280}
     volumes:
       - storage:/app/storage
       - type: bind

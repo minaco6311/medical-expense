@@ -4,6 +4,9 @@
 !docker/
 !docker/**
 app/.env*
+app/**/*.xlsx
+app/**/*.zip
+app/**/*.sql
 app/vendor/
 app/node_modules/
 app/storage/

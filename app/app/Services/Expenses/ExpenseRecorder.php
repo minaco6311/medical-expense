@@ -4,7 +4,10 @@ namespace App\Services\Expenses;
 
 use App\Models\CalendarYear;
 use App\Models\MedicalExpense;
+use App\Models\Receipt;
+use App\Models\ReceiptDeletion;
 use App\Models\User;
+use App\Services\Receipts\ReceiptPurger;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -111,17 +114,54 @@ class ExpenseRecorder
 
     /**
      * ゴミ箱の記録を完全に削除する（元に戻せない）。確認（force_delete）が無ければ実行しない。
-     * 後工程で画像などの子データが付く場合は、このトランザクション内で先に片付ける。
+     * 領収書画像は同じトランザクションで削除待ちに移し、DB 確定後にファイルを削除する。
      */
     public function forceDelete(User $owner, MedicalExpense $expense, array $confirmed = []): void
     {
-        DB::transaction(function () use ($owner, $expense, $confirmed): void {
+        $keys = DB::transaction(function () use ($owner, $expense, $confirmed): array {
             $this->lockOwner($owner);
 
             $fresh = MedicalExpense::onlyTrashed()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
             $this->assertConfirmed($owner, $confirmed, '完全に削除', [$fresh->year()], null, requireForceDelete: true);
 
+            // 画像は DB の削除と同じトランザクションで削除待ちへ移す（ファイルの削除は DB 確定後）。
+            $keys = [];
+            $receipt = Receipt::query()->where('owner_id', $owner->getKey())->where('medical_expense_id', $fresh->getKey())->first();
+            if ($receipt !== null) {
+                $keys = [$receipt->storage_key, $receipt->preview_key];
+                foreach ($keys as $key) {
+                    ReceiptDeletion::schedule($owner->getKey(), $key);
+                }
+                $receipt->delete();
+            }
+
             $fresh->forceDelete();
+
+            return $keys;
+        });
+
+        app(ReceiptPurger::class)->purgeAfterCommit($owner->getKey(), $keys);
+    }
+
+    /**
+     * 所有者ロック・記録のロック・申告済み年度の確認を済ませてから $callback を同じトランザクションで実行する。
+     * 画像など、記録に紐づく子データの変更はここを通す（ロック順は常に 所有者 → 記録 → 子）。
+     *
+     * @template T
+     *
+     * @param  list<string>  $confirmed
+     * @param  callable(MedicalExpense): T  $callback
+     * @return T
+     */
+    public function withLockedExpense(User $owner, MedicalExpense $expense, string $action, array $confirmed, callable $callback): mixed
+    {
+        return DB::transaction(function () use ($owner, $expense, $action, $confirmed, $callback): mixed {
+            $this->lockOwner($owner);
+
+            $fresh = MedicalExpense::query()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+            $this->assertConfirmed($owner, $confirmed, $action, [$fresh->year()]);
+
+            return $callback($fresh);
         });
     }
 

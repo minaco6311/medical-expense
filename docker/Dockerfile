@@ -2,9 +2,9 @@ FROM composer:2 AS composer
 FROM node:22-bookworm-slim AS node
 FROM php:8.4-fpm-bookworm AS runtime
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev tesseract-ocr tesseract-ocr-jpn fonts-noto-cjk \
+    && apt-get install -y --no-install-recommends git unzip libzip-dev libicu-dev libpng-dev libjpeg62-turbo-dev libwebp-dev libfreetype6-dev tesseract-ocr tesseract-ocr-jpn fonts-noto-cjk imagemagick \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql zip gd intl exif \
+    && docker-php-ext-install -j"$(nproc)" pdo_mysql zip gd intl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 COPY --from=node /usr/local/bin/node /usr/local/bin/node

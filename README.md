@@ -17,6 +17,14 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 停止は `docker compose stop` です。MySQLと非公開Storageには専用の永続ボリュームを使います。
 
+## 領収書画像
+
+医療費の詳細から、JPEG・PNG・WebPを添付または差し替えできます。初期上限は1枚10 MiB・4,000万画素です。iPhoneのHEIC/HEIFは、写真を書き出すときにJPEGまたはPNGへ変換してください。
+
+アップロード時に向きを補正し、位置情報などのメタデータを除去します。詳細画面の「原寸で開く」で判読用の画像を開けます。画像の削除処理が一時的に失敗したときは、iTermで `docker compose exec -T php php artisan receipts:purge-pending` を実行すると再試行できます。
+
+スマートフォンからアクセスする場合は、端末が信頼する証明書でHTTPSを構成してください。デスクトップのChromeで `localhost` を開く構成はローカルテスト用です。[PWAの安全な接続条件](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+
 ## Google認証
 
 利用者がGoogle Cloudでウェブアプリ用OAuthクライアントを作り、承認済みリダイレクトURIに `http://localhost:18724/auth/google/callback` を登録します。このプロジェクトのローカルの `.env` に以下を設定して `docker compose up -d --wait` で反映します。

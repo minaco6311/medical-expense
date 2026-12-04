@@ -108,6 +108,7 @@ final class MedicalExpenseController
     public function edit(Request $request, string $expense): View
     {
         $model = $this->findOwned($request, $expense, 'view');
+        $model->load('receipt');
 
         return view('expenses.form', $this->formData($request->user(), $model, null));
     }
@@ -115,7 +116,7 @@ final class MedicalExpenseController
     public function show(Request $request, string $expense): View
     {
         $model = $this->findOwned($request, $expense, 'view');
-        $model->load(['familyMember', 'medicalProvider']);
+        $model->load(['familyMember', 'medicalProvider', 'receipt']);
 
         return view('expenses.show', ['expense' => $model, 'filedYears' => $this->filedYears($request->user())]);
     }

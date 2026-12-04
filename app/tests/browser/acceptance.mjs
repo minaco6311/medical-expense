@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const baseURL = 'http://127.0.0.1:8080';
+const receiptFixture = fileURLToPath(new URL('./fixtures/synthetic-receipt.png', import.meta.url));
 const viewports = [
     { width: 1440, height: 1000 },
     { width: 375, height: 812 },
@@ -45,12 +47,13 @@ async function masterRecords(page, suffix) {
     return { family, familyId, query, provider };
 }
 
-async function checkOtherAccount(page, masters) {
+async function checkOtherAccount(page, masters, receiptUrl) {
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await login(page, 'B');
     const response = await page.request.get(`/family-members/candidates?q=${masters.query}`);
     assert.equal(response.status(), 200);
     assert.deepEqual((await response.json()).data, []);
+    assert.equal((await page.request.get(receiptUrl)).status(), 404);
 }
 
 async function expenseRecords(page, masters, suffix) {
@@ -74,6 +77,17 @@ async function expenseRecords(page, masters, suffix) {
     await row.getByRole('link', { name: '詳細' }).click();
     await page.getByText(notes, { exact: true }).waitFor();
     const detailUrl = page.url();
+
+    await page.getByLabel('画像をアップロードする').setInputFiles(receiptFixture);
+    await page.getByRole('button', { name: 'アップロードする', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '領収書の画像を保存しました' }).waitFor();
+    const receiptUrl = await page.getByRole('link', { name: '原寸で開く' }).getAttribute('href');
+    assert.ok(receiptUrl);
+    const imageResponse = await page.request.get(receiptUrl);
+    assert.ok(imageResponse.ok());
+    assert.match(imageResponse.headers()['cache-control'] ?? '', /\bno-store\b/);
+    assert.equal(imageResponse.headers()['content-type'], 'image/png');
+
     await page.getByRole('link', { name: '編集', exact: true }).click();
     await page.getByLabel('支払額（円）').fill('1350');
     await page.getByLabel('対象額（円）').fill('1350');
@@ -89,6 +103,8 @@ async function expenseRecords(page, masters, suffix) {
     await page.getByRole('row').filter({ hasText: masters.family }).getByRole('button', { name: '復元', exact: true }).click();
     await page.getByRole('status').filter({ hasText: '復元しました' }).waitFor();
     assert.equal(await page.goto(detailUrl).then(response => response.status()), 200);
+    assert.equal((await page.request.get(receiptUrl)).status(), 200);
+    return receiptUrl;
 }
 
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
@@ -107,10 +123,10 @@ try {
             await login(page, 'A');
             const suffix = `${Date.now()}${viewport.width}`;
             const masters = await masterRecords(page, suffix);
-            await expenseRecords(page, masters, suffix);
-            await checkOtherAccount(page, masters);
+            const receiptUrl = await expenseRecords(page, masters, suffix);
+            await checkOtherAccount(page, masters, receiptUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px マスタ管理、医療費の登録・編集・検索・削除・復元、所有者分離`);
+            console.log(`PASS ${viewport.width}px マスタ・医療費の管理、画像の登録・原寸表示、ゴミ箱復元、所有者分離`);
         } finally {
             await context.close();
         }

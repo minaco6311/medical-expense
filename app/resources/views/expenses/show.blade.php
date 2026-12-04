@@ -17,5 +17,6 @@
             <dt>備考</dt><dd class="preserve-lines">{{ $expense->notes }}</dd>
         @endif
     </dl>
+    @include('expenses._receipt')
     @include('expenses._row-actions')
 </x-layout>

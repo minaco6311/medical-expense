@@ -6,6 +6,7 @@ use Illuminate\Foundation\Configuration\Middleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php')
+    ->withCommands([\App\Console\Commands\PurgePendingReceipts::class])
     ->withMiddleware(function (Middleware $middleware): void {
         //
     })

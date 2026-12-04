@@ -121,6 +121,8 @@
     </form>
 
     @if ($editing)
+        @include('expenses._receipt')
+
         <section>
             <h2>ゴミ箱へ移す</h2>
             <p>ゴミ箱に移した記録は一覧や集計に含まれません。ゴミ箱から復元できます。</p>
