@@ -29,7 +29,13 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 | `GOOGLE_ALLOWED_EMAILS` | 利用を許可するメールアドレスのカンマ区切り |
 | `MEDICAL_DEMO_AUTH` | `false` |
 
-Googleログインの疎通はChromeで確認します。メール検証と許可リストの自動テストにはモックを使用します。
+同意画面をテストモードにしている場合は、利用するGoogleアカウントをGoogle側のテストユーザーにも追加します。Googleログインの疎通はChromeで確認します。メール検証と許可リストの自動テストにはモックを使用します。[Googleのウェブアプリ用OAuth設定](https://developers.google.com/identity/protocols/oauth2/web-server)
+
+## 将来のS3設定
+
+アプリの非公開Storageは環境設定で切り替えます。ローカルでは `PRIVATE_STORAGE_DISK=local` を使用します。将来の環境でS3を使う場合は `PRIVATE_STORAGE_DISK=s3`、`AWS_DEFAULT_REGION`、`AWS_BUCKET`、`PRIVATE_STORAGE_PREFIX` を設定し、対象のプレフィックスに限定した権限を実行環境のIAMロールに付与します。バケットのパブリックアクセスはブロックします。
+
+既存画像を移す場合は、非公開Storage内の相対キーを保持して移行し、切替後に所有者の画像アクセスを確認します。
 
 ## 開発とテスト
 
@@ -38,4 +44,11 @@ Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、PHPUnit 12
 ```sh
 docker compose config --quiet
 docker compose exec -T php vendor/bin/phpunit
+```
+
+Playwrightは開発用の合成アカウントを使います。合成データを投入した専用環境で実行します。
+
+```sh
+MEDICAL_DEMO_AUTH=true docker compose up -d --wait
+docker compose --profile acceptance run --rm browser
 ```

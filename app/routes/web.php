@@ -4,6 +4,8 @@ use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Expenses\CalendarYearController;
+use App\Http\Controllers\Expenses\MedicalExpenseController;
 use App\Http\Controllers\Masters\FamilyMemberController;
 use App\Http\Controllers\Masters\MedicalProviderController;
 use Illuminate\Support\Facades\Route;
@@ -41,4 +43,26 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/{record}/unarchive', 'unarchive')->whereNumber('record')->name('unarchive');
         });
     }
+
+    // 医療費・交通費。{expense} はコントローラで所有者に限定して取得する（他人の ID は 404）。
+    Route::prefix('expenses')->name('expenses.')->controller(MedicalExpenseController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/trash', 'trash')->name('trash');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{expense}', 'show')->whereNumber('expense')->name('show');
+        Route::get('/{expense}/edit', 'edit')->whereNumber('expense')->name('edit');
+        Route::put('/{expense}', 'update')->whereNumber('expense')->name('update');
+        Route::delete('/{expense}', 'destroy')->whereNumber('expense')->name('destroy');
+        Route::post('/{expense}/restore', 'restore')->whereNumber('expense')->name('restore');
+        Route::delete('/{expense}/force', 'forceDestroy')->whereNumber('expense')->name('force-destroy');
+    });
+
+    // 年度の登録と申告済みの設定（年単位の操作）。{year} は西暦。
+    Route::prefix('years')->name('years.')->controller(CalendarYearController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/', 'store')->name('store');
+        Route::post('/{year}/file', 'file')->whereNumber('year')->name('file');
+        Route::post('/{year}/reopen', 'reopen')->whereNumber('year')->name('reopen');
+    });
 });

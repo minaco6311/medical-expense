@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+
+const baseURL = 'http://127.0.0.1:8080';
+const viewports = [
+    { width: 1440, height: 1000 },
+    { width: 375, height: 812 },
+];
+
+async function login(page, account) {
+    await page.goto('/login');
+    await page.getByRole('button', { name: `合成ユーザー${account}でログイン` }).click();
+    await page.waitForURL(baseURL + '/');
+}
+
+async function masterRecords(page, suffix) {
+    const family = `合成ＡＢ ${suffix}`;
+    await page.goto('/family-members/create');
+    await page.getByLabel('名前（必須）').fill(family);
+    await page.getByLabel('Excel用名称（任意）').fill('合成家族');
+    await page.getByRole('button', { name: '登録する' }).click();
+    await page.waitForURL('**/family-members');
+
+    const query = encodeURIComponent(`合成ab${suffix}`);
+    const response = await page.request.get(`/family-members/candidates?q=${query}`);
+    assert.equal(response.status(), 200);
+    const results = (await response.json()).data;
+    assert.equal(results.length, 1);
+    assert.equal(results[0].name, family);
+    const familyId = results[0].id;
+
+    const provider = `検証病院 ${suffix}`;
+    await page.goto('/medical-providers/create');
+    await page.getByLabel('名前（必須）').fill(provider);
+    await page.getByLabel('Excel用名称（任意）').fill('検証病院');
+    await page.getByLabel('種別（必須）').selectOption('hospital');
+    await page.getByRole('button', { name: '登録する' }).click();
+    await page.waitForURL('**/medical-providers');
+    const providerRow = page.getByRole('row').filter({ hasText: provider });
+    await providerRow.getByRole('link', { name: '編集' }).click();
+    await page.getByLabel('Excel用名称（任意）').fill('検証中央病院');
+    await page.getByRole('button', { name: '更新する' }).click();
+    await page.getByRole('status').filter({ hasText: '更新しました' }).waitFor();
+
+    return { family, familyId, query, provider };
+}
+
+async function checkOtherAccount(page, masters) {
+    await page.getByRole('button', { name: 'ログアウト' }).click();
+    await login(page, 'B');
+    const response = await page.request.get(`/family-members/candidates?q=${masters.query}`);
+    assert.equal(response.status(), 200);
+    assert.deepEqual((await response.json()).data, []);
+}
+
+async function expenseRecords(page, masters, suffix) {
+    await page.goto('/expenses/create');
+    await page.getByRole('button', { name: '確定して保存' }).click();
+    await page.getByRole('alert').filter({ hasText: '支払額' }).waitFor();
+    await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
+    await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
+    await page.getByLabel('通院日', { exact: true }).fill('2024-02-29');
+    await page.getByLabel('支払額（円）').fill('1200');
+    await page.getByLabel('診療・治療', { exact: true }).check();
+    const notes = `Playwright 合成記録 ${suffix}`;
+    await page.getByLabel('備考').fill(notes);
+    await page.getByRole('button', { name: '確定して保存' }).click();
+    await page.waitForURL('**/expenses');
+
+    await page.locator('input[name="q"]').fill(notes);
+    await page.getByRole('button', { name: '検索', exact: true }).click();
+    await page.waitForURL(url => url.searchParams.get('q') === notes);
+    const row = page.getByRole('row').filter({ hasText: masters.family });
+    await row.getByRole('link', { name: '詳細' }).click();
+    await page.getByText(notes, { exact: true }).waitFor();
+    const detailUrl = page.url();
+    await page.getByRole('link', { name: '編集', exact: true }).click();
+    await page.getByLabel('支払額（円）').fill('1350');
+    await page.getByLabel('対象額（円）').fill('1350');
+    await page.getByRole('button', { name: '更新する' }).click();
+    await page.getByRole('status').filter({ hasText: '更新しました' }).waitFor();
+    await page.goto(detailUrl);
+    await page.getByRole('main').getByText('1,350円', { exact: true }).first().waitFor();
+
+    await page.getByRole('button', { name: 'ゴミ箱へ', exact: true }).click();
+    await page.waitForURL('**/expenses');
+    assert.equal(await page.goto(detailUrl).then(response => response.status()), 404);
+    await page.goto('/expenses/trash');
+    await page.getByRole('row').filter({ hasText: masters.family }).getByRole('button', { name: '復元', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '復元しました' }).waitFor();
+    assert.equal(await page.goto(detailUrl).then(response => response.status()), 200);
+}
+
+const browser = await chromium.launch({ args: ['--disable-background-networking'] });
+try {
+    for (const viewport of viewports) {
+        const context = await browser.newContext({ baseURL, viewport, acceptDownloads: true });
+        const page = await context.newPage();
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.on('response', response => {
+            if (response.status() >= 500) {
+                errors.push(`HTTP ${response.status()} ${new URL(response.url()).pathname}`);
+            }
+        });
+        try {
+            await login(page, 'A');
+            const suffix = `${Date.now()}${viewport.width}`;
+            const masters = await masterRecords(page, suffix);
+            await expenseRecords(page, masters, suffix);
+            await checkOtherAccount(page, masters);
+            assert.deepEqual(errors, []);
+            console.log(`PASS ${viewport.width}px マスタ管理、医療費の登録・編集・検索・削除・復元、所有者分離`);
+        } finally {
+            await context.close();
+        }
+    }
+} finally {
+    await browser.close();
+}

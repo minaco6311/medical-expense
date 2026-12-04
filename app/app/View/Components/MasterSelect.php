@@ -38,7 +38,7 @@ final class MasterSelect extends Component
     public function __construct(
         public string $kind,
         public string $name,
-        int|string|null $selected = null,
+        mixed $selected = null,
         ?string $label = null,
         public bool $required = false,
     ) {

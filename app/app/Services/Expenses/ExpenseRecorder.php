@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Services\Expenses;
+
+use App\Models\CalendarYear;
+use App\Models\MedicalExpense;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * 医療費・交通費の永続化。すべての書き込みはここを通す。
+ *
+ * - トランザクション内で最初に所有者（users）の行をロックする。同じ所有者の保存・削除・復元・
+ *   将来の画像添付・配賦処理が直列化され、年度の申告済み判定や request_id の重複判定が競合しない。
+ *   （SQLite では lockForUpdate は無視されるが、書き込みが直列なので結果は同じ。）
+ * - 確認が必要な操作（0円・1,000万円以上の金額、申告済み年度の変更・削除・復元、確定削除）は、
+ *   ロック内で判定し、確認が無ければ ConfirmationRequired を投げて何も書き込まない。
+ * - 年度は「元の通院日の年」と「移動先（新しい通院日）の年」の両方を確認する。
+ *
+ * 後工程の画像・配賦サービスは、この ExpenseRecorder に処理を追加するか、
+ * 同じ lockOwner() のトランザクション内から MedicalExpense を更新すること。
+ */
+class ExpenseRecorder
+{
+    /** この金額以上は確認が必要（0円も確認対象）。 */
+    public const LARGE_AMOUNT = 10_000_000;
+
+    /**
+     * @param  array<string, mixed>  $attributes  ExpenseFormValidator が返した項目
+     * @param  list<string>  $confirmed  確認済みのキー（amount / filed_year）
+     * @return array{0: MedicalExpense, 1: bool} [記録, 新規に作成したか（false = 同じ request_id の既存記録）]
+     */
+    public function create(User $owner, array $attributes, ?string $requestId = null, array $confirmed = []): array
+    {
+        return DB::transaction(function () use ($owner, $attributes, $requestId, $confirmed): array {
+            $this->lockOwner($owner);
+
+            if ($requestId !== null) {
+                $existing = MedicalExpense::withTrashed()->ownedBy($owner)->where('request_id', $requestId)->first();
+                if ($existing !== null) {
+                    return [$existing, false];
+                }
+            }
+
+            $this->assertConfirmed($owner, $confirmed, '登録', [self::yearOf($attributes['paid_on'] ?? null)], $attributes['paid_amount'] ?? null);
+
+            $expense = $owner->medicalExpenses()->make($attributes);
+            if ($requestId !== null) {
+                $expense->forceFill(['request_id' => $requestId]);
+            }
+            $expense->save();
+
+            return [$expense, true];
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $confirmed
+     */
+    public function update(User $owner, MedicalExpense $expense, array $attributes, array $confirmed = []): MedicalExpense
+    {
+        return DB::transaction(function () use ($owner, $expense, $attributes, $confirmed): MedicalExpense {
+            $this->lockOwner($owner);
+
+            $fresh = MedicalExpense::query()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+
+            $newPaid = $attributes['paid_amount'] ?? null;
+            $amountChanged = $newPaid !== $fresh->paid_amount;
+
+            $this->assertConfirmed(
+                $owner,
+                $confirmed,
+                '変更',
+                [$fresh->year(), self::yearOf($attributes['paid_on'] ?? null)],
+                $amountChanged ? $newPaid : null,
+            );
+
+            $fresh->fill($attributes)->save();
+
+            return $fresh;
+        });
+    }
+
+    /** ゴミ箱へ移す（論理削除）。 */
+    public function trash(User $owner, MedicalExpense $expense, array $confirmed = []): void
+    {
+        DB::transaction(function () use ($owner, $expense, $confirmed): void {
+            $this->lockOwner($owner);
+
+            $fresh = MedicalExpense::query()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+            $this->assertConfirmed($owner, $confirmed, '削除', [$fresh->year()]);
+
+            $fresh->delete();
+        });
+    }
+
+    public function restore(User $owner, MedicalExpense $expense, array $confirmed = []): MedicalExpense
+    {
+        return DB::transaction(function () use ($owner, $expense, $confirmed): MedicalExpense {
+            $this->lockOwner($owner);
+
+            $fresh = MedicalExpense::onlyTrashed()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+            $this->assertConfirmed($owner, $confirmed, '復元', [$fresh->year()]);
+
+            $fresh->restore();
+
+            return $fresh;
+        });
+    }
+
+    /**
+     * ゴミ箱の記録を完全に削除する（元に戻せない）。確認（force_delete）が無ければ実行しない。
+     * 後工程で画像などの子データが付く場合は、このトランザクション内で先に片付ける。
+     */
+    public function forceDelete(User $owner, MedicalExpense $expense, array $confirmed = []): void
+    {
+        DB::transaction(function () use ($owner, $expense, $confirmed): void {
+            $this->lockOwner($owner);
+
+            $fresh = MedicalExpense::onlyTrashed()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+            $this->assertConfirmed($owner, $confirmed, '完全に削除', [$fresh->year()], null, requireForceDelete: true);
+
+            $fresh->forceDelete();
+        });
+    }
+
+    /** 所有者行のロック。MedicalExpense を書き込む処理は必ずトランザクション内でこれを最初に呼ぶ。 */
+    public function lockOwner(User $owner): void
+    {
+        User::query()->whereKey($owner->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    public static function isUnusualAmount(?int $amount): bool
+    {
+        return $amount !== null && ($amount === 0 || $amount >= self::LARGE_AMOUNT);
+    }
+
+    /**
+     * @param  list<string>  $confirmed
+     * @param  list<int|null>  $years  影響を受ける年度（元の年・移動先の年）
+     */
+    private function assertConfirmed(
+        User $owner,
+        array $confirmed,
+        string $action,
+        array $years,
+        ?int $amountToCheck = null,
+        bool $requireForceDelete = false,
+    ): void {
+        $needs = [];
+
+        if ($requireForceDelete && ! in_array('force_delete', $confirmed, true)) {
+            $needs['force_delete'] = 'この記録を完全に削除します。元に戻すことはできません。';
+        }
+
+        if (self::isUnusualAmount($amountToCheck) && ! in_array('amount', $confirmed, true)) {
+            $needs['amount'] = $amountToCheck === 0
+                ? '支払額が0円です。金額に誤りがないか確認してください。'
+                : '支払額が'.number_format(self::LARGE_AMOUNT).'円以上です。金額に誤りがないか確認してください。';
+        }
+
+        $years = array_values(array_unique(array_filter($years, fn ($y) => $y !== null)));
+        if ($years !== [] && ! in_array('filed_year', $confirmed, true)) {
+            $filed = CalendarYear::query()->ownedBy($owner)
+                ->whereIn('year', $years)
+                ->whereNotNull('filed_at')
+                ->orderBy('year')
+                ->pluck('year')
+                ->all();
+
+            if ($filed !== []) {
+                $needs['filed_year'] = '申告済みの年度（'.implode('年・', $filed).'年）の記録を'.$action.'します。申告内容に影響しないか確認してください。';
+            }
+        }
+
+        if ($needs !== []) {
+            throw new ConfirmationRequired($needs);
+        }
+    }
+
+    private static function yearOf(mixed $date): ?int
+    {
+        return is_string($date) && preg_match('/^(\d{4})-\d{2}-\d{2}$/', $date, $m) === 1 ? (int) $m[1] : null;
+    }
+}
