@@ -1,0 +1,12 @@
+{
+    "name": "laravel-app",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build --configLoader runner"
+    },
+    "devDependencies": {
+        "laravel-vite-plugin": "^2.0.0",
+        "vite": "^7.0.0"
+    }
+}

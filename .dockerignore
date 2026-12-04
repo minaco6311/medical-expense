@@ -1,0 +1,12 @@
+**
+!app/
+!app/**
+!docker/
+!docker/**
+app/.env*
+app/vendor/
+app/node_modules/
+app/storage/
+app/public/build/
+app/bootstrap/cache/*.php
+app/.phpunit.result.cache

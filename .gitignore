@@ -1,0 +1,14 @@
+/.ai-auto/
+/references/
+node_modules/
+vendor/
+.env*
+!.env.example
+*.key
+*.pem
+/app/storage/
+/app/bootstrap/cache/*.php
+/app/public/build/
+/app/.phpunit.result.cache
+/test-results/
+/playwright-report/
