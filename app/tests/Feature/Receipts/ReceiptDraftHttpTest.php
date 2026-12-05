@@ -184,6 +184,21 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->assertTrue($this->expenseOf($draft)->isDraft());
     }
 
+    public function test_amount_from_an_unlabelled_box_is_shown_but_needs_selection(): void
+    {
+        $this->fakeOcr($this->printText("診療費領収書\n標本中央病院\n発行日2025/03/03\n¥2,570\f2,570円"));
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertOk()
+            ->assertSee('data-ocr-fill="paid_amount" data-value="2570"', false)
+            ->assertSee('画像の領収額と一致する場合は、下の候補を選んでください')
+            ->assertSee('value=""', false);
+
+        $this->assertNull($this->expenseOf($draft)->paid_amount);
+        $this->assertTrue($draft->candidates['amount_requires_review']);
+    }
+
     public function test_failed_ocr_shows_the_reason_and_allows_manual_entry_and_confirmation(): void
     {
         $this->fakeOcr('exit 3');

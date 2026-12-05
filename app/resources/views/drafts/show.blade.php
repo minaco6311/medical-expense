@@ -92,7 +92,8 @@
                                 @if ($values)
                                     {{ implode(' / ', $values) }}
                                 @endif
-                                @if (count($values) !== 1 || ($label === '医療費の区分' && $suggestions['prefill']['categories'] === []))
+                                @if (count($values) !== 1 || ($label === '医療費の区分' && $suggestions['prefill']['categories'] === [])
+                                    || ($label === '支払金額' && $suggestions['amountRequiresReview']))
                                     <span class="receipt-check">要確認</span>
                                 @endif
                             </dd>
@@ -174,7 +175,10 @@
                                         <option value="{{ $amount }}"></option>
                                     @endforeach
                                 </datalist>
-                                @if (count($candidates['amount']) > 1)
+                                @if ($suggestions['amountRequiresReview'])
+                                    <p><small>通貨記号付きの金額を候補にしました。画像の領収額と一致する場合は、下の候補を選んでください。</small></p>
+                                @endif
+                                @if (count($candidates['amount']) > 1 || $suggestions['amountRequiresReview'])
                                     <div class="receipt-image-actions" aria-label="支払額の候補">
                                         @foreach ($candidates['amount'] as $value)
                                             <button type="button" class="button-secondary" data-ocr-fill="paid_amount" data-value="{{ $value }}">{{ number_format($value).'円' }}</button>

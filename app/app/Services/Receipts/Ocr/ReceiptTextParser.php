@@ -20,20 +20,22 @@ final class ReceiptTextParser
 
     private const PAYABLE_LABEL = '合計金額|合計額|ご?請求(?:金額|額)|窓口(?:負担|支払)(?:金額|額)?|(?:患者|自己|本人)負担(?:金額|額|金)';
 
-    private const DATE_LABEL = '支払[い]?日|領収日|会計日|発行日|診療日|受診日';
+    private const DATE_LABEL = '(?:支払[い]?|領収|会計|発行|診療|受診)(?:年月)?日';
 
     private const SEPARATOR = '[\s:|=]*';
 
     private const NAME_LABEL = '患者氏名|患者名|氏名|お名前|名前';
 
-    /** @return array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>, category: list<string>, preferred_date?: string, preferred_category?: string} */
+    /** @return array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>, category: list<string>, preferred_date?: string, preferred_category?: string, amount_requires_review?: true} */
     public function parse(string $text): array
     {
         $ranked = array_fill_keys(['provider', 'patient', 'date', 'amount', 'category'], []);
 
+        $headers = [];
         // 各パスは独立して評価し、別々のパスの行をつないで値を作らない。
         foreach (explode("\f", $text) as $pass) {
             $lines = $this->lines($pass);
+            $headers[] = array_slice($lines, 0, 16);
             $passCandidates = [
                 'provider' => $this->providers($lines),
                 'patient' => $this->patients($lines),
@@ -91,6 +93,14 @@ final class ReceiptTextParser
                     ! str_ends_with($name, '歯科') || ! in_array($name.'医院', $values, true)));
             }
             $ranked[$field] = array_slice($values, 0, 5);
+        }
+
+        if ($ranked['amount'] === [] && $ranked['provider'] !== [] && $ranked['date'] !== []) {
+            $amount = $this->unlabelledAmount($headers);
+            if ($amount !== null) {
+                $ranked['amount'] = [$amount];
+                $preferred['amount_requires_review'] = true;
+            }
         }
 
         return $ranked + $preferred;
@@ -230,9 +240,9 @@ final class ReceiptTextParser
                     continue;
                 }
                 $priority = match (true) {
-                    preg_match('/^(?:支払[い]?日|領収日|会計日)/u', $part) === 1 => 4,
-                    str_starts_with($part, '発行日') => 3,
-                    preg_match('/^(?:診療日|受診日)/u', $part) === 1 => 2,
+                    preg_match('/^(?:支払[い]?|領収|会計)(?:年月)?日/u', $part) === 1 => 4,
+                    preg_match('/^発行(?:年月)?日/u', $part) === 1 => 3,
+                    preg_match('/^(?:診療|受診)(?:年月)?日/u', $part) === 1 => 2,
                     default => 1,
                 };
                 $values = [];
@@ -316,12 +326,48 @@ final class ReceiptTextParser
         return $found;
     }
 
+    /** @param list<list<string>> $headers */
+    private function unlabelledAmount(array $headers): ?int
+    {
+        $votes = [];
+        $isReceipt = false;
+        $digits = '(?:\d{1,3}(?:[,.]\d{3})+|\d{1,9})';
+        foreach ($headers as $lines) {
+            $seen = [];
+            foreach ($lines as $line) {
+                $line = preg_replace('/\s+/u', '', $line) ?? $line;
+                if (preg_match('/見積書|領収予定|領収前|未払い|未領収/u', $line)) {
+                    return null;
+                }
+                $isReceipt = $isReceipt || preg_match('/領収(?:書|証|日|額|金額)|請求兼領収|受領証/u', str_replace('|', '', $line)) === 1;
+                if (preg_match('/'.self::EXCLUDED_LABEL.'|単価|消費税|税率|値引|返金|残高/u', $line)) {
+                    continue;
+                }
+                foreach (explode('|', $line) as $cell) {
+                    if (preg_match('/\A(?:[¥\\\\]('.$digits.')円?|('.$digits.')円)\z/u', $cell, $m)) {
+                        $amount = (int) preg_replace('/\D/', '', ($m[1] !== '' ? $m[1] : $m[2]));
+                        if ($amount <= 999_999_999) {
+                            $seen[$amount] = true;
+                        }
+                    }
+                }
+            }
+            foreach (array_keys($seen) as $amount) {
+                $votes[$amount] = ($votes[$amount] ?? 0) + 1;
+            }
+        }
+
+        $corroborated = array_filter($votes, fn (int $count): bool => $count >= 2);
+
+        return $isReceipt && count($corroborated) === 1 ? array_key_first($corroborated) : null;
+    }
+
     /** @param list<string> $lines @return list<array{string, int}> */
     private function categories(array $lines): array
     {
         $found = [];
         foreach ($lines as $line) {
-            $line = preg_replace('/\s+/u', '', $line) ?? $line;
+            $line = preg_replace('/[\s|]+/u', '', $line) ?? $line;
             $signals = [
                 ExpenseCategory::Care->value => '介護保険(?:サービス|利用料)|居宅(?:介護|サービス)|訪問介護|通所介護',
                 ExpenseCategory::Medicine->value => '調剤(?:料|報酬|明細|基本料|技術料|[・･]医薬品)|薬剤料|医薬品(?:購入|代|費)|処方薬',

@@ -103,25 +103,51 @@ class OcrEngine
             if ($candidates['amount'] === [] || $candidates['patient'] === []) {
                 $text = $this->readRegion($alternate, 'Center', $dir, $deadline, $models, $text);
             }
-            if ($this->parser->parse($text)['patient'] === []) {
+            if ($candidates['patient'] === [] && $this->parser->parse($text)['patient'] === []) {
                 $text = $this->readRegion($alternate, 'North', $dir, $deadline, $models, $text);
+            }
+
+            // 横長の帳票は、同じ高さの左右に独立した金額枠と日付欄を持つことがある。
+            $size = getimagesize($alternate);
+            if ($size && $size[0] > $size[1]) {
+                $candidates = $this->parser->parse($text);
+                if ($candidates['date'] === []) {
+                    $text = $this->readRegion($alternate, 'NorthEast', $dir, $deadline, $models, $text, '64%x51%+0+0');
+                }
+                if ($candidates['amount'] === []) {
+                    $text = $this->readRegion($dir.'/flat.png', 'NorthWest', $dir, $deadline, $models, $text, '64%x48%+0+0', 11);
+                }
             }
         }
 
         return $text;
     }
 
-    private function readRegion(string $image, string $position, string $dir, int $deadline, string $models, string $text): string
-    {
+    private function readRegion(
+        string $image,
+        string $position,
+        string $dir,
+        int $deadline,
+        string $models,
+        string $text,
+        ?string $region = null,
+        int $psm = 6,
+    ): string {
         try {
             $crop = $dir.'/region.png';
-            $convert = $this->limited((string) config('receipts.ocr.convert'), [
+            $arguments = [
                 '-limit', 'thread', '1', 'png:'.$image, '-gravity', $position,
-                '-crop', '100%x57%+0+0', '+repage', 'png:'.$crop,
-            ]);
+                '-crop', $region ?? '100%x57%+0+0', '+repage',
+            ];
+            if ($region !== null) {
+                array_push($arguments, '-resize', '150%', '-unsharp', '0x1+0.8+0.02', '-bordercolor', 'white', '-border', '12');
+            }
+            $convert = $this->limited((string) config('receipts.ocr.convert'), [...$arguments, 'png:'.$crop]);
             $this->run($convert, $dir, $this->remaining($deadline, 8), false);
 
-            return $text."\f".$this->read($crop, $dir, $deadline, 6, $models);
+            $result = $this->read($crop, $dir, $deadline, $psm, $models, $psm === 11);
+
+            return $text."\f".($psm === 11 ? TesseractRows::fromTsv($result) : $result);
         } catch (OcrFailed) {
             return $text;
         }

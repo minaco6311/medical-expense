@@ -78,7 +78,7 @@ class BackupRestoreTest extends BackupTestCase
         $candidates = [
             'provider' => ['標本診療所'], 'patient' => ['合成花子'], 'amount' => [1200],
             'date' => ['2026-03-05', '2026-03-01'], 'category' => ['treatment'],
-            'preferred_date' => '2026-03-05', 'preferred_category' => 'treatment',
+            'preferred_date' => '2026-03-05', 'preferred_category' => 'treatment', 'amount_requires_review' => true,
         ];
         ReceiptDraft::query()->ownedBy($this->alice)->sole()->forceFill(['candidates' => $candidates])->save();
 

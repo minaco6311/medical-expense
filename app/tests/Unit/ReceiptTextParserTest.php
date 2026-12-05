@@ -127,4 +127,34 @@ class ReceiptTextParserTest extends TestCase
 
         $this->assertSame([], $c['amount']);
     }
+
+    public function test_identifies_a_corroborated_currency_box_as_a_review_only_amount(): void
+    {
+        $header = "診療費請求兼領収書\n標本中央病院\n発行年月日 令和7年3月3日\n診療日 令和7年3月2日";
+        $box = "氏名 | 合成 ハナコ\n￥2,570";
+        $c = $this->parse($header."\n".$box."\f2,570円 | 診療費");
+
+        $this->assertSame('2025-03-03', $c['preferred_date']);
+        $this->assertSame(['treatment'], $c['category']);
+        $this->assertSame([2570], $c['amount']);
+        $this->assertTrue($c['amount_requires_review']);
+        $this->assertSame([], $this->parse($header."\n".$box)['amount'], '同じ金額の別パスが必要');
+        $this->assertSame([], $this->parse($header."\n".$box."\f2,770円 | 診療費")['amount'], '不一致の金額を確定候補にしない');
+        $this->assertSame([2570], $this->parse($header."\n".$box."\f2,770円 | 2,570円")['amount'], '一度だけ現れた数字は優先しない');
+        $ambiguous = $this->parse($header."\n".$box."\n2,770円\f2,770円 | 2,570円");
+        $this->assertSame([], $ambiguous['amount'], '複数の金額が別パスでも一致したときは候補にしない');
+        $this->assertSame([], $this->parse($header."\n預り金 | ¥2,570\f預り金 | ¥2,570")['amount'], '預り金は除外する');
+        $this->assertSame([], $this->parse($header."\n見積書\n".$box."\f2,570円 | 診療費")['amount'], '見積書は除外する');
+
+        $labelled = $this->parse($header."\n".$box."\f2,570円\n支払額2900円");
+        $this->assertSame([2900], $labelled['amount']);
+        $this->assertArrayNotHasKey('amount_requires_review', $labelled);
+    }
+
+    public function test_handles_a_corroborated_zero_amount_without_losing_the_currency_prefix(): void
+    {
+        $c = $this->parse("領収書\n標本中央病院\n発行日2026/1/2\n¥0\f0円");
+        $this->assertSame([0], $c['amount']);
+        $this->assertTrue($c['amount_requires_review']);
+    }
 }

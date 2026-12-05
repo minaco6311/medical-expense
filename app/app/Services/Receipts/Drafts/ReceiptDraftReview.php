@@ -56,11 +56,12 @@ final class ReceiptDraftReview
             ->where('type', '!=', MedicalProviderType::Transit->value)->get()->all();
         [$providers, $possibleProviders] = $this->matchProviders($providerMasters, $candidates['provider']);
 
+        $amountRequiresReview = ($raw['amount_requires_review'] ?? false) === true;
         $prefill = [
             'family_member_id' => count($families) === 1 ? (int) $families[0]->getKey() : null,
             'medical_provider_id' => count($providers) === 1 ? (int) $providers[0]->getKey() : null,
             'paid_on' => $raw['preferred_date'] ?? (count($candidates['date']) === 1 ? $candidates['date'][0] : null),
-            'paid_amount' => count($candidates['amount']) === 1 ? $candidates['amount'][0] : null,
+            'paid_amount' => ! $amountRequiresReview && count($candidates['amount']) === 1 ? $candidates['amount'][0] : null,
             'categories' => isset($raw['preferred_category']) && in_array($raw['preferred_category'], $candidates['category'], true)
                 ? [$raw['preferred_category']] : [],
         ];
@@ -78,7 +79,7 @@ final class ReceiptDraftReview
             }
         }
 
-        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'missing');
+        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'missing', 'amountRequiresReview');
     }
 
     /**
