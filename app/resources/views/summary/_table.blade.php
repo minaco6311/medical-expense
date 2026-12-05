@@ -13,7 +13,13 @@
         @forelse ($rows as $row)
             <tr>
                 @foreach ($columns as $label => $key)
-                    <th scope="row">{{ $row[$key] }}</th>
+                    <th scope="row">
+                        @if ($label === '家族')
+                            <x-family-label :name="$row[$key]" :color="$row['family_color'] ?? null" />
+                        @else
+                            {{ $row[$key] }}
+                        @endif
+                    </th>
                 @endforeach
                 <td>{{ number_format($row['count']) }}</td>
                 <td>{{ number_format($row['paid']) }}円</td>

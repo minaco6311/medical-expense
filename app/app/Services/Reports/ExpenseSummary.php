@@ -62,7 +62,7 @@ class ExpenseSummary
         $totals = self::zero();
         $months = [];
         foreach (range(1, 12) as $m) {
-            $months[$m] = self::zero() + ['month' => $m];
+            $months[$m] = self::zero() + ['month' => $m, 'family_net' => []];
         }
         $byFamily = $byProvider = $byPair = $byCategory = [];
 
@@ -88,7 +88,10 @@ class ExpenseSummary
             $rows[] = $row;
 
             self::add($totals, $row);
-            self::add($months[$expense->paid_on->month], $row);
+            $month = $expense->paid_on->month;
+            $memberId = (int) $expense->family_member_id;
+            self::add($months[$month], $row);
+            $months[$month]['family_net'][$memberId] = ($months[$month]['family_net'][$memberId] ?? 0) + $row['net'];
             self::add($byFamily[(int) $expense->family_member_id], $row);
             self::add($byProvider[(int) $expense->medical_provider_id], $row);
             self::add($byPair[(int) $expense->family_member_id.':'.(int) $expense->medical_provider_id], $row);
@@ -97,17 +100,37 @@ class ExpenseSummary
             }
         }
 
-        $memberNames = FamilyMember::query()->ownedBy($owner)->pluck('name', 'id');
+        $members = FamilyMember::query()->ownedBy($owner)->get(['id', 'name', 'color'])->keyBy('id');
+        $memberNames = $members->pluck('name', 'id');
         $providerNames = MedicalProvider::query()->ownedBy($owner)->pluck('name', 'id');
         $categoryLabels = ExpenseCategory::options() + ['none' => '区分なし'];
 
         $family = $this->named($byFamily, 'family_member_id', $memberNames, '家族未設定');
+        foreach ($family as &$row) {
+            $row['family_color'] = $members->get($row['family_member_id'])?->color;
+        }
+        unset($row);
+
+        foreach ($months as &$month) {
+            ksort($month['family_net']);
+            $month['family_net'] = array_map(
+                fn (int $id, int $net): array => [
+                    'name' => $members->get($id)?->name ?? '家族未設定',
+                    'color' => FamilyMember::displayColor($members->get($id)?->color),
+                    'net' => $net,
+                ],
+                array_keys($month['family_net']),
+                array_values($month['family_net']),
+            );
+        }
+        unset($month);
         $provider = $this->named($byProvider, 'medical_provider_id', $providerNames, '機関未設定');
         $pairs = [];
         foreach ($byPair as $key => $sums) {
             [$f, $p] = array_map('intval', explode(':', $key));
             $pairs[] = $sums + [
                 'family_member_id' => $f, 'family_member' => $memberNames[$f] ?? '家族未設定',
+                'family_color' => $members->get($f)?->color,
                 'medical_provider_id' => $p, 'medical_provider' => $providerNames[$p] ?? '機関未設定',
             ];
         }

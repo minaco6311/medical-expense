@@ -55,7 +55,7 @@
                     @endphp
                     <tr>
                         <td>{{ $expense->paid_on?->format('Y-m-d') }}</td>
-                        <td>{{ $expense->familyMember?->name }}</td>
+                        <td><x-family-label :name="$expense->familyMember?->name ?? '家族未設定'" :color="$expense->familyMember?->color" /></td>
                         <td>{{ $expense->medicalProvider?->name }}</td>
                         <td>{{ $yen($eligible) }}</td>
                         <td>{{ $yen($other) }}</td>

@@ -47,7 +47,8 @@
             <tbody>
                 @foreach ($expenses as $expense)
                     @php($filed = $expense->year() !== null && in_array($expense->year(), $filedYears, true))
-                    <tr>
+                    @php($color = \App\Models\FamilyMember::displayColor($expense->familyMember?->color))
+                    <tr @if ($color) class="family-colored-row" style="--family-color: {{ $color }}" @endif>
                         @include('expenses._summary', ['expense' => $expense])
                         <td>{{ $expense->deleted_at->format('Y-m-d H:i') }}</td>
                         <td>

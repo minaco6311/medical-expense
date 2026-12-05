@@ -2,6 +2,7 @@ import './receipt-ocr.js';
 import './pwa.js';
 import '../css/theme.css';
 import '../css/summary.css';
+import '../css/families.css';
 
 document.documentElement.dataset.appReady = 'true';
 
@@ -40,7 +41,7 @@ document.querySelectorAll('input[name="theme-choice"]').forEach((radio) => {
 });
 
 /** 表は横スクロール枠で包み、画面全体の横溢れを防ぐ（キーボードでもスクロール可能）。 */
-document.querySelectorAll('table').forEach((table) => {
+document.querySelectorAll('table:not([data-fit-table])').forEach((table) => {
     if (table.parentElement?.classList.contains('table-scroll')) {
         return;
     }
@@ -52,6 +53,19 @@ document.querySelectorAll('table').forEach((table) => {
     wrap.setAttribute('aria-label', caption ? `${caption}（横にスクロールできます）` : '表（横にスクロールできます）');
     table.replaceWith(wrap);
     wrap.append(table);
+});
+
+document.querySelectorAll('[data-family-select]').forEach((select) => {
+    const dot = document.getElementById(select.dataset.familySelect);
+    const update = () => {
+        const color = select.selectedOptions[0]?.dataset.familyColor;
+        dot.hidden = !color;
+        if (color) {
+            dot.style.setProperty('--family-color', color);
+        }
+    };
+    select.addEventListener('change', update);
+    update();
 });
 
 /** 送信中は二重送信を防ぎ、状態を読み上げ領域に出す（検証エラーで戻った場合は pageshow で解除）。 */
@@ -183,9 +197,15 @@ document.querySelectorAll('[data-master-select]').forEach((wrapper) => {
             const option = document.createElement('option');
             option.value = String(item.id);
             option.textContent = item.name + (item.archived ? '（アーカイブ済み）' : '');
+            if (typeof item.color === 'string' && /^#[\da-f]{6}$/i.test(item.color)) {
+                option.dataset.familyColor = item.color;
+            }
             option.selected = String(item.id) === selected;
             select.append(option);
         });
+        if (select.hasAttribute('data-family-select')) {
+            select.dispatchEvent(new Event('change'));
+        }
     }));
 });
 

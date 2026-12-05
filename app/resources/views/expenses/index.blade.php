@@ -33,7 +33,8 @@
             </thead>
             <tbody>
                 @foreach ($expenses as $expense)
-                    <tr>
+                    @php($color = \App\Models\FamilyMember::displayColor($expense->familyMember?->color))
+                    <tr @if ($color) class="family-colored-row" style="--family-color: {{ $color }}" @endif>
                         @include('expenses._summary', ['expense' => $expense])
                         <td>@include('expenses._row-actions', ['expense' => $expense, 'filedYears' => $filedYears])</td>
                     </tr>

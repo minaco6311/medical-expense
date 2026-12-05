@@ -143,10 +143,10 @@ class MasterReferenceTest extends TestCase
         $this->seed();
 
         $user = User::query()->where('email', 'demo-a@example.test')->sole();
-        $this->assertSame(2, $user->familyMembers()->count());
-        $this->assertSame(2, $user->medicalProviders()->count());
+        $this->assertSame(4, $user->familyMembers()->count());
+        $this->assertSame(6, $user->medicalProviders()->count());
 
         $this->seed(); // 再実行しても増えない
-        $this->assertSame(2, $user->familyMembers()->count());
+        $this->assertSame(4, $user->familyMembers()->count());
     }
 }

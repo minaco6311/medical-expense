@@ -3,7 +3,7 @@
     <p><a href="{{ route('expenses.index') }}">一覧へ戻る</a></p>
     <dl>
         <dt>状態</dt><dd>{{ $expense->status->label() }}</dd>
-        <dt>家族</dt><dd>{{ $expense->familyMember?->name ?? '未入力' }}</dd>
+        <dt>家族</dt><dd><x-family-label :name="$expense->familyMember?->name ?? '未入力'" :color="$expense->familyMember?->color" /></dd>
         <dt>医療機関・交通機関</dt><dd>{{ $expense->medicalProvider?->name ?? '未入力' }}</dd>
         <dt>支払日</dt><dd>{{ $expense->paid_on?->format('Y年n月j日') ?? '未入力' }}</dd>
         <dt>支払額</dt><dd>{{ $expense->paid_amount === null ? '未入力' : number_format($expense->paid_amount).'円' }}</dd>

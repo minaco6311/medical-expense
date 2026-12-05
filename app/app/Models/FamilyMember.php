@@ -24,7 +24,14 @@ class FamilyMember extends Model implements Ownable
     use BelongsToOwner;
     use MasterRecord;
 
-    public const DEFAULT_COLOR = '#4a90d9';
+    public const PALETTE = [
+        '#FF72C6' => '蛍光ピンク',
+        '#A4F51B' => '蛍光黄緑',
+        '#00E5F5' => '蛍光水色',
+        '#CB9CFF' => 'ラベンダー',
+    ];
+
+    public const DEFAULT_COLOR = '#FF72C6';
 
     protected $fillable = [
         'name',
@@ -43,7 +50,18 @@ class FamilyMember extends Model implements Ownable
     protected static function booted(): void
     {
         static::saving(static function (FamilyMember $member): void {
-            $member->color = strtolower((string) ($member->color ?: self::DEFAULT_COLOR));
+            $member->color = self::displayColor($member->color) ?? self::DEFAULT_COLOR;
         });
+    }
+
+    public static function displayColor(?string $color): ?string
+    {
+        if ($color === null || ! preg_match('/\A#[0-9a-f]{6}\z/i', $color)) {
+            return null;
+        }
+
+        $uppercase = strtoupper($color);
+
+        return isset(self::PALETTE[$uppercase]) ? $uppercase : strtolower($color);
     }
 }

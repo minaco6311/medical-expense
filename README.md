@@ -83,6 +83,7 @@ MEDICAL_PORT=18725 APP_URL=http://localhost:18725 MEDICAL_DEMO_AUTH=true \
 docker compose -p medical-expense-acceptance exec -T php php artisan migrate --force --seed
 docker compose -p medical-expense-acceptance exec -T php vendor/bin/phpunit
 docker compose -p medical-expense-acceptance exec -T php php tests/mysql/compensation-concurrency.php
+docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/family-preview.mjs
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/pwa.mjs
 ```
@@ -98,6 +99,12 @@ rm "$sample"
 ```
 
 受入用のComposeだけを停止するには `docker compose -p medical-expense-acceptance stop` を実行します。
+
+## ブラウザ確認用の合成データ
+
+「合成ユーザーAでログイン」すると、2026年の確認用の家族4人、医療機関6件、医療費10件を確認できます。支払額と差引額は23,000円、補填額は0円です。設定の「家族」から4色の表示と選択を確認できます。登録済みの別の表示色も編集画面で保持できます。
+
+合成データを投入する場合は、iTermで `docker compose exec -T php php artisan db:seed --class=BrowserDemoSeeder --force` を実行します。確認用データは固定の識別子を持ち、再実行しても同じ記録を追加しません。操作テストで作るデータは上記の別の受入用Composeで扱います。
 
 ## 利用者によるChromeでの最終確認
 

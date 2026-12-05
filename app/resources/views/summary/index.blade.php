@@ -24,12 +24,16 @@
             </div>
             <div>
                 <label for="summary-family_member_id">家族</label>
-                <select id="summary-family_member_id" name="family_member_id">
-                    <option value="">すべて</option>
-                    @foreach ($members as $member)
-                        <option value="{{ $member->id }}" @selected(($f['family_member_id'] ?? '') === (string) $member->id)>{{ $member->name }}</option>
-                    @endforeach
-                </select>
+                <div class="family-select-control">
+                    <select id="summary-family_member_id" name="family_member_id" data-family-select="summary-family-color">
+                        <option value="">すべて</option>
+                        @foreach ($members as $member)
+                            <option value="{{ $member->id }}" @selected(($f['family_member_id'] ?? '') === (string) $member->id)
+                                    data-family-color="{{ \App\Models\FamilyMember::displayColor($member->color) }}">{{ $member->name }}</option>
+                        @endforeach
+                    </select>
+                    <span id="summary-family-color" class="family-color-dot" aria-hidden="true" hidden></span>
+                </div>
             </div>
             <div>
                 <label for="summary-medical_provider_id">医療機関・交通機関</label>

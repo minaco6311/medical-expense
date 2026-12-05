@@ -2,6 +2,8 @@
 
 namespace App\Services\Backup;
 
+use App\Models\FamilyMember;
+
 /**
  * data.json の厳密な検証。未知の項目・型違い・範囲外・重複・存在しない参照・不整合はすべて拒否する。
  * 数値の ID は一切受け付けない（参照は uuid だけ）。結果は正規化済みの同じ形で返す。
@@ -192,7 +194,7 @@ final class BackupPayload
         return match ($name) {
             'uuid' => is_string($value) && preg_match(self::UUID, strtolower($value)) === 1 ? strtolower($value) : $bad(),
             'hex64' => is_string($value) && preg_match('/\A[0-9a-f]{64}\z/', $value) === 1 ? $value : $bad(),
-            'color' => is_string($value) && preg_match('/\A#[0-9a-f]{6}\z/', $value) === 1 ? $value : $bad(),
+            'color' => is_string($value) ? (FamilyMember::displayColor($value) ?? $bad()) : $bad(),
             'entry' => is_string($value) && strlen($value) <= 40 ? $value : $bad(),
             'bool' => is_bool($value) ? $value : $bad(),
             'int' => self::int($value, (string) $arg) ?? $bad(),

@@ -2,6 +2,7 @@
 
 namespace App\Services\Backup;
 
+use App\Models\FamilyMember;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -39,7 +40,7 @@ final class BackupSnapshot
             'uuid' => strtolower((string) $r->uuid),
             'name' => (string) $r->name,
             'excel_name' => self::nullableString($r->excel_name),
-            'color' => (string) $r->color,
+            'color' => FamilyMember::displayColor((string) $r->color) ?? (string) $r->color,
             'archived_at' => self::dt($r->archived_at),
             'created_at' => self::dt($r->created_at) ?? '1970-01-01 00:00:00',
             'updated_at' => self::dt($r->updated_at) ?? '1970-01-01 00:00:00',

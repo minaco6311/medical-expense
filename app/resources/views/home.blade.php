@@ -53,7 +53,7 @@
                 <li>
                     <a href="{{ route('expenses.show', $expense) }}">
                         {{ $expense->paid_on?->format('Y-m-d') ?? '通院日なし' }}
-                        {{ $expense->familyMember?->name ?? '家族未設定' }}
+                        <x-family-label :name="$expense->familyMember?->name ?? '家族未設定'" :color="$expense->familyMember?->color" />
                         {{ $expense->medicalProvider?->name ?? '機関未設定' }}
                         {{ $expense->paid_amount !== null ? number_format($expense->paid_amount).'円' : '金額なし' }}
                         （{{ $expense->status->label() }}）

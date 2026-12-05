@@ -16,14 +16,19 @@
             </select>
         </label>
 
-        <label>家族
-            <select name="family_member_id">
-                <option value="">すべて</option>
-                @foreach ($members as $member)
-                    <option value="{{ $member->id }}" @selected($f['family_member_id'] === (string) $member->id)>{{ $member->name }}{{ $member->isArchived() ? '（アーカイブ済み）' : '' }}</option>
-                @endforeach
-            </select>
-        </label>
+        <div>
+            <label for="filter-family">家族</label>
+            <div class="family-select-control">
+                <select id="filter-family" name="family_member_id" data-family-select="filter-family-color">
+                    <option value="">すべて</option>
+                    @foreach ($members as $member)
+                        <option value="{{ $member->id }}" @selected($f['family_member_id'] === (string) $member->id)
+                                data-family-color="{{ \App\Models\FamilyMember::displayColor($member->color) }}">{{ $member->name }}{{ $member->isArchived() ? '（アーカイブ済み）' : '' }}</option>
+                    @endforeach
+                </select>
+                <span id="filter-family-color" class="family-color-dot" aria-hidden="true" hidden></span>
+            </div>
+        </div>
         <label>医療機関・交通機関
             <select name="medical_provider_id">
                 <option value="">すべて</option>

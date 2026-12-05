@@ -1,7 +1,7 @@
 {{-- 一覧・ゴミ箱の 1 行。$expense（familyMember / medicalProvider は eager load 済み） --}}
 <td>{{ $expense->paid_on?->format('Y-m-d') ?? '（未入力）' }}</td>
 <td>{{ $expense->kind->label() }}</td>
-<td>{{ $expense->familyMember?->name ?? '（未入力）' }}</td>
+<td><x-family-label :name="$expense->familyMember?->name ?? '（未入力）'" :color="$expense->familyMember?->color" /></td>
 <td>
     {{ $expense->medicalProvider?->name ?? '（未入力）' }}
     @if ($expense->isTransit())
