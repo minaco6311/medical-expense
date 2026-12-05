@@ -11,6 +11,7 @@ use App\Http\Controllers\Expenses\ReceiptController;
 use App\Http\Controllers\Expenses\ReceiptDraftController;
 use App\Http\Controllers\Masters\FamilyMemberController;
 use App\Http\Controllers\Masters\MedicalProviderController;
+use App\Http\Controllers\SummaryController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/up', fn () => response()->json(['status' => 'ok']));
@@ -26,8 +27,8 @@ Route::middleware('guest')->group(function (): void {
 });
 
 Route::middleware('auth')->group(function (): void {
-    // ログイン後のホーム（業務画面は次工程で追加）。
-    Route::view('/', 'home')->name('home');
+    Route::get('/', [SummaryController::class, 'home'])->name('home');
+    Route::get('/summary', [SummaryController::class, 'index'])->name('summary.index');
     Route::post('/logout', LogoutController::class)->name('logout');
 
     // 家族・医療機関マスタ。{record} はコントローラで所有者に限定して取得する（他人の ID は 404）。

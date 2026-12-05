@@ -169,6 +169,25 @@ async function receiptOcrWorkflow(page, masters, suffix) {
     return draftUrl;
 }
 
+async function summaryWorkflow(page, masters) {
+    await page.goto('/?year=2024');
+    await page.getByRole('heading', { name: '2024年の差引対象医療費' }).waitFor();
+    await page.getByRole('link', { name: '詳しい集計を見る' }).click();
+    const filters = page.getByRole('search');
+    await filters.getByLabel('月', { exact: true }).selectOption('2');
+    await filters.getByLabel('家族', { exact: true }).selectOption(String(masters.familyId));
+    await filters.getByRole('button', { name: '集計する' }).click();
+    await page.waitForURL(url => url.searchParams.get('family_member_id') === String(masters.familyId));
+
+    const chart = page.getByRole('table', { name: '月別の金額（グラフと同じ内容）' });
+    const february = chart.getByRole('row').filter({ has: page.getByRole('rowheader', { name: '2月', exact: true }) });
+    const [count, paid, eligible, applied, net] = await february.getByRole('cell').allTextContents();
+    assert.deepEqual([count, paid, eligible, applied, net], ['2', '5,050円', '4,850円', '1,350円', '3,500円']);
+    assert.equal(await page.locator('.month-chart__row').count(), 12);
+    const bar = await page.locator('.month-chart__row').nth(1).locator('.month-chart__bar--net').boundingBox();
+    assert.ok(bar?.width > 0 && bar?.height > 0);
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
@@ -188,9 +207,10 @@ try {
             const { receiptUrl, expenseId } = await expenseRecords(page, masters, suffix);
             const allocationUrl = await compensationWorkflow(page, expenseId, suffix);
             await receiptOcrWorkflow(page, masters, suffix);
+            await summaryWorkflow(page, masters);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px 医療費・画像・補填の操作と、実OCRでの下書き・修正・確定`);
+            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、家族・月別集計`);
         } finally {
             await context.close();
         }

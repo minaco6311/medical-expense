@@ -1,0 +1,26 @@
+.month-chart {
+    list-style: none;
+    margin: 1rem 0;
+    padding: 0;
+}
+
+.month-chart__row {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    grid-template-rows: .45rem .45rem auto;
+    gap: .25rem .5rem;
+    margin-block: .75rem;
+}
+
+.month-chart__label {
+    grid-area: 1 / 1 / 4 / 2;
+}
+
+.month-chart__bar {
+    grid-column: 2;
+    border-radius: .2rem;
+}
+
+.month-chart__bar--eligible { background: #9aafcd; }
+.month-chart__bar--net { background: #50759e; }
+.month-chart__text { grid-column: 2; }

@@ -1,4 +1,5 @@
 import './receipt-ocr.js';
+import '../css/summary.css';
 
 document.documentElement.dataset.appReady = 'true';
 
