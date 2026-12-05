@@ -12,6 +12,14 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
     <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#50759E">
+    <meta name="auth-state" content="{{ auth()->check() ? '1' : '0' }}">
+    @if (session('session_ended'))
+        <meta name="session-ended" content="1">
+    @endif
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="icon" href="/icons/medical-icon-192.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/medical-icon-192.png">
     <title>{{ $title ? $title.' | ' : '' }}{{ config('app.name') }}</title>
     @vite('resources/js/app.js')
 </head>

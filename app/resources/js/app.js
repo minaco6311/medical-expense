@@ -1,4 +1,5 @@
 import './receipt-ocr.js';
+import './pwa.js';
 import '../css/theme.css';
 import '../css/summary.css';
 
@@ -58,6 +59,14 @@ document.querySelectorAll('form[method="POST" i]:not([data-download])').forEach(
     form.addEventListener('submit', (event) => {
         if (event.defaultPrevented || form.hasAttribute('aria-busy')) {
             event.preventDefault();
+            return;
+        }
+        if (!navigator.onLine) {
+            event.preventDefault();
+            const live = document.getElementById('live-alert');
+            if (live) {
+                live.textContent = '通信できません。接続を確認してからもう一度お試しください。';
+            }
             return;
         }
         const live = document.getElementById('live-status');

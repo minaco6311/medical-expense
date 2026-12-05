@@ -37,7 +37,9 @@ final class EnsureAccountStillAllowed
                 return response()->json(['message' => 'Unauthenticated.'], 401);
             }
 
-            return redirect()->route('login')->withErrors(['auth' => 'このアカウントでは利用できません。もう一度ログインしてください。']);
+            return redirect()->route('login')
+                ->with('session_ended', true)
+                ->withErrors(['auth' => 'このアカウントでは利用できません。もう一度ログインしてください。']);
         }
 
         return $next($request);

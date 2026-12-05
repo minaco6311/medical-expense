@@ -13,11 +13,21 @@ use App\Http\Controllers\Expenses\ReceiptController;
 use App\Http\Controllers\Expenses\ReceiptDraftController;
 use App\Http\Controllers\Masters\FamilyMemberController;
 use App\Http\Controllers\Masters\MedicalProviderController;
+use App\Http\Controllers\PwaController;
 use App\Http\Controllers\SummaryController;
 use App\Http\Middleware\EnsureAccountStillAllowed;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/up', fn () => response()->json(['status' => 'ok']));
+
+Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])->group(function (): void {
+    Route::get('/manifest.webmanifest', [PwaController::class, 'manifest'])->name('pwa.manifest');
+    Route::get('/service-worker.js', [PwaController::class, 'serviceWorker'])->name('pwa.worker');
+    Route::get('/offline', [PwaController::class, 'offline'])->name('pwa.offline');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', LoginController::class)->name('login');

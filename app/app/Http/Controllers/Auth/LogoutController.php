@@ -17,6 +17,8 @@ final class LogoutController
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('login')->with('status', 'ログアウトしました。');
+        return redirect()->route('login')
+            ->with('session_ended', true)
+            ->with('status', 'ログアウトしました。');
     }
 }

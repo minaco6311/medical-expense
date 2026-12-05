@@ -277,6 +277,10 @@ async function responsiveWorkflow(page, viewport, year) {
     const nav = page.getByRole('navigation', { name: 'メインメニュー' });
     await page.goto('/');
     await page.locator('html[data-app-ready]').waitFor({ state: 'attached' });
+    await page.keyboard.press('Tab');
+    assert.equal(await page.getByRole('link', { name: '本文へ移動' }).evaluate(link => link === document.activeElement), true);
+    await page.keyboard.press('Enter');
+    assert.equal(await page.getByRole('main').evaluate(main => main === document.activeElement), true);
     assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(link =>
         link.getAttribute('aria-label') ?? [...link.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()
     )), ['ホーム', '一覧', '＋登録', '集計', '設定']);
@@ -329,6 +333,23 @@ async function responsiveWorkflow(page, viewport, year) {
     }
 }
 
+async function checkPublicCache(page) {
+    await page.waitForFunction(() => navigator.serviceWorker.controller?.state === 'activated');
+    const cached = await page.evaluate(async () => {
+        const entries = [];
+        for (const name of await caches.keys()) {
+            const cache = await caches.open(name);
+            for (const { url } of await cache.keys()) {
+                entries.push(url);
+            }
+        }
+        return entries.sort();
+    });
+    assert.deepEqual(cached, [
+        '/icons/medical-icon-192.png', '/icons/medical-icon-512.png', '/manifest.webmanifest', '/offline',
+    ].map(path => baseURL + path));
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
@@ -363,6 +384,7 @@ try {
             await excelWorkflow(page, year);
             await backupWorkflow(page, masters, suffix);
             await responsiveWorkflow(page, viewport, year);
+            await checkPublicCache(page);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
             console.log(`PASS ${viewport.width}px 医療費・実OCR・集計・Excel・復元・テーマ・横溢れ`);
