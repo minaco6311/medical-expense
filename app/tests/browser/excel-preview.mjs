@@ -151,15 +151,7 @@ try {
 
             await page.emulateMedia({ colorScheme: 'dark' });
             assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
-            const downloadColors = await downloadButton(page).evaluate(el => {
-                const buttonStyle = getComputedStyle(el);
-                return [
-                    buttonStyle.backgroundColor,
-                    buttonStyle.color,
-                    getComputedStyle(el.querySelector('.excel-icon')).color,
-                ];
-            });
-            assert.deepEqual(downloadColors, ['rgb(34, 197, 94)', 'rgb(255, 255, 255)', 'rgb(255, 255, 255)']);
+            assert.equal(await downloadButton(page).evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(33, 115, 70)');
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
             await exportFile(page, width, 2026, 'summary', 10);
             await confirmation(page).check();

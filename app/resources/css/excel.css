@@ -1,11 +1,4 @@
-:root {
-    --excel-green: #22c55e;
-    --excel-hover: #16a34a;
-    --excel-pressed: #15803d;
-    --excel-highlight: #dcfce7;
-    --excel-ink: #166534;
-    --excel-edge: #06391e;
-}
+:root { --excel-green: #217346; --excel-highlight: #e5f3eb; --excel-ink: #175231; }
 
 .excel-icon {
     display: inline-grid;
@@ -33,20 +26,6 @@
 .app-nav .nav-excel[aria-current=page], .excel-button {
     background: var(--excel-green);
     color: #fff;
-    text-shadow: 0 1px 2px var(--excel-edge), 0 0 1px var(--excel-edge);
-}
-.app-nav .nav-excel[aria-current=page] .excel-icon, .excel-button .excel-icon {
-    filter: drop-shadow(0 1px 1px var(--excel-edge));
-}
-.app-nav .nav-excel[aria-current=page]:hover, .excel-button:hover:not(:disabled) {
-    background: var(--excel-hover);
-    filter: none;
-}
-.app-nav .nav-excel[aria-current=page]:active, .excel-button:active:not(:disabled) {
-    background: var(--excel-pressed);
-}
-.app-nav .nav-excel:focus-visible, .excel-button:focus-visible {
-    outline-color: var(--excel-ink);
 }
 .excel-button { min-height: 48px; gap: .55rem; text-align: center; }
 
