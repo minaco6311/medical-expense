@@ -15,7 +15,7 @@
     @endif
 
     @if (session('batch_results'))
-        <section aria-labelledby="batch-heading">
+        <section class="app-panel" aria-labelledby="batch-heading">
             <h2 id="batch-heading">取り込み結果</h2>
             <ul>
                 @foreach (session('batch_results') as $result)
@@ -39,7 +39,7 @@
         </section>
     @endif
 
-    <section aria-labelledby="capture-heading">
+    <section class="app-panel" aria-labelledby="capture-heading">
         <h2 id="capture-heading">撮影・画像の選択</h2>
         <form method="POST" action="{{ route('drafts.store') }}" enctype="multipart/form-data">
             @csrf
@@ -67,7 +67,7 @@
         </p>
     </section>
 
-    <section aria-labelledby="pending-heading">
+    <section class="app-panel" aria-labelledby="pending-heading">
         <h2 id="pending-heading">未確認の下書き（続きから確認する）</h2>
         @forelse ($drafts as $draft)
             @if ($loop->first)

@@ -28,7 +28,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ $editing ? route('expenses.update', $expense) : route('expenses.store') }}">
+    <form class="app-panel record-form" method="POST" action="{{ $editing ? route('expenses.update', $expense) : route('expenses.store') }}">
         @csrf
         @if ($editing)
             @method('PUT')

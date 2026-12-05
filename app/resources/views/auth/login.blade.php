@@ -1,5 +1,8 @@
 <x-layout title="ログイン">
-    <h1>ログイン</h1>
+    <section class="app-panel login-panel" aria-labelledby="login-heading">
+    <h1 id="login-heading">ログイン</h1>
+    <p>{{ config('app.name') }}</p>
+    <p>登録した医療費と領収書は、ログインした本人だけが閲覧できます。</p>
 
     @if ($errors->any())
         <div role="alert">
@@ -29,4 +32,5 @@
             @endforeach
         </section>
     @endif
+    </section>
 </x-layout>

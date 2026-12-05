@@ -1,40 +1,45 @@
 @props(['title' => null])
+@php
+    $inList = request()->routeIs('expenses.*') && ! request()->routeIs('expenses.create', 'expenses.trash');
+    $inCreate = request()->routeIs('new', 'expenses.create', 'drafts.*');
+    $inSettings = request()->routeIs('settings', 'family-members.*', 'medical-providers.*', 'years.*', 'backup.*', 'compensations.*', 'expenses.trash');
+@endphp
 <!doctype html>
 <html lang="ja">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="color-scheme" content="light dark">
     <title>{{ $title ? $title.' | ' : '' }}{{ config('app.name') }}</title>
     @vite('resources/js/app.js')
 </head>
 <body>
-    <header>
-        <p><a href="{{ route('home') }}">{{ config('app.name') }}</a></p>
-        @auth
-            <nav aria-label="メインメニュー">
-                <ul>
-                    <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>ホーム</a></li>
-                    <li><a href="{{ route('summary.index') }}" @if (request()->routeIs('summary.*')) aria-current="page" @endif>集計</a></li>
-                    <li><a href="{{ route('expenses.index') }}" @if (request()->routeIs('expenses.*')) aria-current="page" @endif>医療費・交通費</a></li>
-                    <li><a href="{{ route('drafts.index') }}" @if (request()->routeIs('drafts.*')) aria-current="page" @endif>領収書の取り込み</a></li>
-                    <li><a href="{{ route('compensations.index') }}" @if (request()->routeIs('compensations.*')) aria-current="page" @endif>補填</a></li>
-                    <li><a href="{{ route('years.index') }}" @if (request()->routeIs('years.*')) aria-current="page" @endif>年度</a></li>
-                    <li><a href="{{ route('backup.index') }}" @if (request()->routeIs('backup.*')) aria-current="page" @endif>バックアップ</a></li>
-                    <li><a href="{{ route('family-members.index') }}" @if (request()->routeIs('family-members.*')) aria-current="page" @endif>家族</a></li>
-                    <li><a href="{{ route('medical-providers.index') }}" @if (request()->routeIs('medical-providers.*')) aria-current="page" @endif>医療機関</a></li>
-                </ul>
-            </nav>
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <span>{{ auth()->user()->name }} さん</span>
-                <button type="submit">ログアウト</button>
-            </form>
-        @endauth
+    <a class="skip-link" href="#main">本文へ移動</a>
+    <header class="app-header">
+        <div class="app-header-inner">
+            <a class="app-brand" href="{{ route('home') }}">医療費集計ノート<span class="app-brand-detail">（医療費控除用）</span></a>
+            @auth
+                <span class="app-user">{{ auth()->user()->name }} さん</span>
+            @endauth
+        </div>
     </header>
+    @auth
+        <nav class="app-nav" aria-label="メインメニュー">
+            <ul>
+                <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⌂</span>ホーム</a></li>
+                <li><a href="{{ route('expenses.index') }}" @if ($inList) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">☰</span>一覧</a></li>
+                <li class="nav-create-wrap"><a class="nav-create" href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">＋</span>登録</a></li>
+                <li><a href="{{ route('summary.index') }}" @if (request()->routeIs('summary.*')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">▥</span>集計</a></li>
+                <li><a href="{{ route('settings') }}" @if ($inSettings) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⚙</span>設定</a></li>
+            </ul>
+        </nav>
+    @endauth
 
-    <main>
+    <main id="main" class="app-main" tabindex="-1">
+        <div id="live-status" class="live-region" role="status" aria-live="polite"></div>
+        <div id="live-alert" class="live-region" role="alert"></div>
         @if (session('status'))
             <p role="status">{{ session('status') }}</p>
         @endif

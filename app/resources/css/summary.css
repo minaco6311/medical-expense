@@ -21,6 +21,7 @@
     border-radius: .2rem;
 }
 
-.month-chart__bar--eligible { background: #9aafcd; }
-.month-chart__bar--net { background: #50759e; }
+.month-chart__bar--eligible { background: var(--chart-eligible, #9aafcd); }
+.month-chart__bar--net { background: var(--chart-net, #50759e); }
+:root[data-theme="dark"] { --chart-eligible: #5f7fa3; --chart-net: #a8c6ee; }
 .month-chart__text { grid-column: 2; }

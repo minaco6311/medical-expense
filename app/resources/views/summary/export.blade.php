@@ -50,7 +50,7 @@
             <p><a href="{{ route('summary.index', ['year' => $plan['year']]) }}">集計に戻る</a></p>
         </div>
     @else
-        <form method="POST" action="{{ route('summary.export.download') }}">
+        <form method="POST" data-download action="{{ route('summary.export.download') }}">
             @csrf
             <input type="hidden" name="year" value="{{ $plan['year'] }}">
             <input type="hidden" name="mode" value="{{ $plan['mode'] }}">

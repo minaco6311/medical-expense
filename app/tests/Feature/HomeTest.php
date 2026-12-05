@@ -21,8 +21,10 @@ class HomeTest extends TestCase
 
         $this->actingAs($user)->get(route('home'))
             ->assertOk()
-            ->assertSee('合成ユーザー さん、ようこそ。')
-            ->assertSee('ログアウト');
+            ->assertSee('合成ユーザー さん')
+            ->assertSee(route('settings'), false);
+
+        $this->get(route('settings'))->assertOk()->assertSee('ログアウト');
     }
 
     public function test_login_page_is_japanese(): void

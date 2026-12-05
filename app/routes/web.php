@@ -35,6 +35,8 @@ Route::middleware(['auth', EnsureAccountStillAllowed::class])->group(function ()
     Route::get('/summary/export', [MedicalTaxExportController::class, 'show'])->name('summary.export');
     Route::post('/summary/export', [MedicalTaxExportController::class, 'download'])
         ->middleware('throttle:private-files')->name('summary.export.download');
+    Route::view('/new', 'new')->name('new');
+    Route::view('/settings', 'settings')->name('settings');
     Route::post('/logout', LogoutController::class)->name('logout');
 
     // 家族・医療機関マスタ。{record} はコントローラで所有者に限定して取得する（他人の ID は 404）。

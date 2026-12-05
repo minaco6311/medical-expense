@@ -6,7 +6,9 @@
         "build": "vite build --configLoader runner"
     },
     "devDependencies": {
+        "@tailwindcss/vite": "^4.3.5",
         "laravel-vite-plugin": "^2.0.0",
+        "tailwindcss": "^4.3.5",
         "vite": "^7.0.0"
     }
 }

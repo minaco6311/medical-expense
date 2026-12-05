@@ -49,6 +49,7 @@ async function masterRecords(page, suffix) {
 }
 
 async function checkOtherAccount(page, masters, receiptUrl, allocationUrl) {
+    await page.getByRole('link', { name: '設定', exact: true }).click();
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await login(page, 'B');
     const response = await page.request.get(`/family-members/candidates?q=${masters.query}`);
@@ -58,13 +59,13 @@ async function checkOtherAccount(page, masters, receiptUrl, allocationUrl) {
     assert.equal((await page.request.get(allocationUrl)).status(), 404);
 }
 
-async function expenseRecords(page, masters, suffix) {
+async function expenseRecords(page, masters, suffix, year) {
     await page.goto('/expenses/create');
     await page.getByRole('button', { name: '確定して保存' }).click();
     await page.getByRole('alert').filter({ hasText: '支払額' }).waitFor();
     await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
     await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
-    await page.getByLabel('通院日', { exact: true }).fill('2024-02-29');
+    await page.getByLabel('通院日', { exact: true }).fill(`${year}-02-29`);
     await page.getByLabel('支払額（円）').fill('1200');
     await page.getByLabel('診療・治療', { exact: true }).check();
     const notes = `Playwright 合成記録 ${suffix}`;
@@ -109,8 +110,8 @@ async function expenseRecords(page, masters, suffix) {
     return { receiptUrl, expenseId: new URL(detailUrl).pathname.split('/').at(-1) };
 }
 
-async function compensationWorkflow(page, expenseId, suffix) {
-    await page.goto('/compensations/create?year=2024');
+async function compensationWorkflow(page, expenseId, suffix, year) {
+    await page.goto(`/compensations/create?year=${year}`);
     await page.getByLabel('金額（円）', { exact: true }).fill('5000');
     await page.getByLabel('備考').fill(`合成給付 ${suffix}`);
     await page.getByRole('button', { name: '登録する', exact: true }).click();
@@ -131,7 +132,7 @@ async function compensationWorkflow(page, expenseId, suffix) {
     return allocationUrl;
 }
 
-async function receiptOcrWorkflow(page, masters, suffix) {
+async function receiptOcrWorkflow(page, masters, suffix, year) {
     await page.goto('/drafts');
     assert.equal(await page.locator('#camera').getAttribute('capture'), 'environment');
     await page.locator('#library').setInputFiles(receiptFixture);
@@ -144,6 +145,7 @@ async function receiptOcrWorkflow(page, masters, suffix) {
     for (const candidate of ['標本中央病院', 'テスト ハナコ', '2024-02-29', '3,600円']) {
         await candidates.getByText(candidate, { exact: false }).waitFor();
     }
+    await page.getByLabel('通院日（支払日）').fill(`${year}-02-29`);
     await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
     await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
     await page.getByLabel('支払額（円）', { exact: true }).fill('3700');
@@ -170,9 +172,9 @@ async function receiptOcrWorkflow(page, masters, suffix) {
     return draftUrl;
 }
 
-async function summaryWorkflow(page, masters) {
-    await page.goto('/?year=2024');
-    await page.getByRole('heading', { name: '2024年の差引対象医療費' }).waitFor();
+async function summaryWorkflow(page, masters, year) {
+    await page.goto(`/?year=${year}`);
+    await page.getByRole('heading', { name: `${year}年の差引対象医療費` }).waitFor();
     await page.getByRole('link', { name: '詳しい集計を見る' }).click();
     const filters = page.getByRole('search');
     await filters.getByLabel('月', { exact: true }).selectOption('2');
@@ -189,9 +191,9 @@ async function summaryWorkflow(page, masters) {
     assert.ok(bar?.width > 0 && bar?.height > 0);
 }
 
-async function excelWorkflow(page) {
+async function excelWorkflow(page, year) {
     await page.getByRole('link', { name: 'まとめで出力する（確認画面へ）' }).click();
-    await page.getByRole('heading', { name: '2024年 Excel出力の確認' }).waitFor();
+    await page.getByRole('heading', { name: `${year}年 Excel出力の確認` }).waitFor();
     const preview = page.getByRole('table', { name: '出力前の確認' });
     await preview.getByRole('row', { name: /出力件数/ }).getByRole('cell', { name: /行（上限 995行）/ }).waitFor();
     await page.getByLabel('出力方式').selectOption('details');
@@ -201,10 +203,10 @@ async function excelWorkflow(page) {
     const downloadEvent = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Excelをダウンロードする' }).click();
     const download = await downloadEvent;
-    assert.equal(download.suggestedFilename(), 'medical-expense-2024-details.xlsx');
+    assert.equal(download.suggestedFilename(), `medical-expense-${year}-details.xlsx`);
     assert.equal((await readFile(await download.path())).subarray(0, 4).toString('hex'), '504b0304');
     await page.reload();
-    await page.getByText(/2024年／明細（1記録1行）／[0-9,]+行/).first().waitFor();
+    await page.getByText(`${year}年／明細（1記録1行）／2行`, { exact: false }).first().waitFor();
 }
 
 async function backupWorkflow(page, masters, suffix) {
@@ -271,10 +273,69 @@ async function backupWorkflow(page, masters, suffix) {
     assert.equal(imageResponse.headers()['content-type'], 'image/png');
 }
 
+async function responsiveWorkflow(page, viewport, year) {
+    const nav = page.getByRole('navigation', { name: 'メインメニュー' });
+    await page.goto('/');
+    await page.locator('html[data-app-ready]').waitFor({ state: 'attached' });
+    assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(link =>
+        link.getAttribute('aria-label') ?? [...link.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()
+    )), ['ホーム', '一覧', '＋登録', '集計', '設定']);
+    const navBox = await nav.boundingBox();
+    if (viewport.width === 375) {
+        assert.ok(navBox.y > viewport.height - 100);
+    } else {
+        assert.ok(navBox.y < 160);
+    }
+    for (const link of await nav.getByRole('link').all()) {
+        assert.ok((await link.boundingBox()).height >= 44);
+    }
+    await nav.getByRole('link', { name: '＋登録' }).click();
+    await page.getByRole('link', { name: /撮影する/ }).click();
+    assert.equal(new URL(page.url()).hash, '#camera');
+
+    await nav.getByRole('link', { name: '設定' }).click();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.getByRole('radio', { name: 'OSに合わせる' }).check();
+    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
+    await page.getByRole('radio', { name: 'ライト' }).check();
+    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+    await page.reload();
+    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+    await page.getByRole('radio', { name: 'ダーク' }).check();
+    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
+    await page.getByRole('radio', { name: 'OSに合わせる' }).check();
+    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+
+    for (const url of ['/', '/new', '/expenses', '/expenses/create', '/drafts', `/summary?year=${year}`, `/summary/export?year=${year}`, '/backup', '/settings']) {
+        await page.goto(url);
+        await page.locator('html[data-app-ready]').waitFor({ state: 'attached' });
+        const { overflow, width, scrollWidth } = await page.evaluate(() => {
+            const { clientWidth: width, scrollWidth } = document.documentElement;
+            const overflow = scrollWidth > width + 1
+                ? [...document.querySelectorAll('main *')].find(el =>
+                    !el.closest('.table-scroll') && el.getBoundingClientRect().right > width + 1)
+                : null;
+            return { overflow: overflow?.tagName + ':' + (overflow?.id || overflow?.className), width, scrollWidth };
+        });
+        assert.ok(scrollWidth <= width + 1, `ページの横溢れ ${url} ${scrollWidth}/${width} ${overflow}`);
+    }
+    if (viewport.width === 375) {
+        await page.goto('/expenses');
+        const scroller = page.locator('.table-scroll').first();
+        await scroller.focus();
+        assert.equal(await scroller.evaluate(el => el === document.activeElement && el.scrollWidth > el.clientWidth), true);
+    }
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
-        const context = await browser.newContext({ baseURL, viewport, acceptDownloads: true });
+        const context = await browser.newContext({
+            baseURL, viewport, acceptDownloads: true,
+            isMobile: viewport.width === 375, hasTouch: viewport.width === 375,
+        });
         const page = await context.newPage();
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
@@ -286,16 +347,25 @@ try {
         try {
             await login(page, 'A');
             const suffix = `${Date.now()}${viewport.width}`;
+            const home = await page.goto('/');
+            assert.ok(home.ok());
+            const existingYears = new Set(await page.locator('select[name="year"] option').evaluateAll(options => options.map(option => Number(option.value))));
+            // Nearby runs may stop after creating an unallocated payment. Use an unused leap year for totals and export.
+            let year = 2024;
+            while (existingYears.has(year) || (year % 100 === 0 && year % 400 !== 0)) {
+                year += 4;
+            }
             const masters = await masterRecords(page, suffix);
-            const { receiptUrl, expenseId } = await expenseRecords(page, masters, suffix);
-            const allocationUrl = await compensationWorkflow(page, expenseId, suffix);
-            await receiptOcrWorkflow(page, masters, suffix);
-            await summaryWorkflow(page, masters);
-            await excelWorkflow(page);
+            const { receiptUrl, expenseId } = await expenseRecords(page, masters, suffix, year);
+            const allocationUrl = await compensationWorkflow(page, expenseId, suffix, year);
+            await receiptOcrWorkflow(page, masters, suffix, year);
+            await summaryWorkflow(page, masters, year);
+            await excelWorkflow(page, year);
             await backupWorkflow(page, masters, suffix);
+            await responsiveWorkflow(page, viewport, year);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、集計・Excel、暗号化バックアップ・復元`);
+            console.log(`PASS ${viewport.width}px 医療費・実OCR・集計・Excel・復元・テーマ・横溢れ`);
         } finally {
             await context.close();
         }

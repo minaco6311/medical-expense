@@ -1,13 +1,12 @@
 <x-layout title="ホーム">
     <h1>ホーム</h1>
-    <p>{{ auth()->user()->name }} さん、ようこそ。</p>
+    <ul class="card-grid" aria-label="すばやく記録する">
+        <li><a class="action-card" href="{{ route('drafts.index') }}"><strong>領収書を撮影・取り込む</strong></a></li>
+        <li><a class="action-card" href="{{ route('expenses.create') }}"><strong>手入力で記録する</strong></a></li>
+        <li><a class="action-card" href="{{ route('expenses.create', ['kind' => 'transit']) }}"><strong>交通費を記録する</strong></a></li>
+    </ul>
 
-    <p>
-        <a href="{{ route('drafts.index') }}">領収書を撮影・取り込む</a>
-        <a href="{{ route('expenses.create') }}">手入力で記録する</a>
-    </p>
-
-    <form method="GET" action="{{ route('home') }}">
+    <form class="report-year" method="GET" action="{{ route('home') }}">
         <label>年
             <select name="year">
                 @foreach ($years as $y)
@@ -20,7 +19,19 @@
 
     <h2>{{ $year }}年の差引対象医療費</h2>
     @include('summary._warnings')
-    @include('summary._money', ['t' => $summary['totals']])
+    @php($totals = $summary['totals'])
+    <dl class="metric-cards">
+        <div class="metric-card">
+            <dt>支払総額</dt><dd><strong>{{ number_format($totals['paid']) }}円</strong></dd>
+        </div>
+        <div class="metric-card">
+            <dt>適用補填額</dt><dd><strong>{{ number_format($totals['applied']) }}円</strong></dd>
+        </div>
+        <div class="metric-card metric-card-emphasis">
+            <dt>差引対象医療費</dt><dd><strong>{{ number_format($totals['net']) }}円</strong></dd>
+        </div>
+    </dl>
+    <p><small>税務上の控除額・還付額は申告時に確認してください。</small></p>
     <p><a href="{{ route('summary.index', ['year' => $year]) }}">詳しい集計を見る</a></p>
 
     <h2>家族別</h2>

@@ -15,11 +15,11 @@
     @if (! $supported)
         <p role="alert">このアカウントはバックアップに対応していません。Google アカウントでログインしてください。</p>
     @else
-        <section aria-labelledby="backup-create">
+        <section class="app-panel" aria-labelledby="backup-create">
             <h2 id="backup-create">バックアップを作成する</h2>
             <p>全年度の記録（確定・下書き・ゴミ箱）、年度の申告済み設定、家族・医療機関、補填と配賦、領収書の画像を、パスワードで暗号化した 1 つのファイル（ZIP）にまとめます。</p>
             <p>パスワードはこのアプリに保存されません。忘れると復元できませんので、安全な場所に控えてください。</p>
-            <form method="POST" action="{{ route('backup.download') }}" autocomplete="off">
+            <form method="POST" data-download action="{{ route('backup.download') }}" autocomplete="off">
                 @csrf
                 <p><label>パスワード（{{ config('backup.min_password_length') }}文字以上） <input type="password" name="backup_password" required minlength="{{ config('backup.min_password_length') }}" maxlength="200" autocomplete="new-password"></label></p>
                 <p><label>パスワード（確認） <input type="password" name="backup_password_confirmation" required maxlength="200" autocomplete="new-password"></label></p>
@@ -27,7 +27,7 @@
             </form>
         </section>
 
-        <section aria-labelledby="backup-restore">
+        <section class="app-panel" aria-labelledby="backup-restore">
             <h2 id="backup-restore">バックアップから復元する</h2>
             <p>復元できるのは、同じアカウントで作成したバックアップだけです。まず内容を検証し、追加される件数と既存データとの競合を確認してから実行します。既存のデータは上書きしません。</p>
             <form method="POST" action="{{ route('backup.preview') }}" enctype="multipart/form-data" autocomplete="off">

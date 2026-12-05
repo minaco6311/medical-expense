@@ -1,10 +1,97 @@
 import './receipt-ocr.js';
+import '../css/theme.css';
 import '../css/summary.css';
 
 document.documentElement.dataset.appReady = 'true';
 
+/** テーマ: system（OS連動）/ light / dark。選択は localStorage に保存する。 */
+const themeKey = 'theme-preference';
+const readTheme = () => {
+    try {
+        const value = localStorage.getItem(themeKey);
+        return ['light', 'dark'].includes(value) ? value : 'system';
+    } catch {
+        return 'system';
+    }
+};
+const media = window.matchMedia('(prefers-color-scheme: dark)');
+let theme = readTheme();
+const applyTheme = () => {
+    document.documentElement.dataset.theme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
+};
+applyTheme();
+media.addEventListener('change', applyTheme);
+document.querySelectorAll('input[name="theme-choice"]').forEach((radio) => {
+    radio.checked = radio.value === theme;
+    radio.addEventListener('change', () => {
+        theme = radio.value;
+        try {
+            if (radio.value === 'system') {
+                localStorage.removeItem(themeKey);
+            } else {
+                localStorage.setItem(themeKey, radio.value);
+            }
+        } catch {
+            // 保存できない環境では、このページの間だけ反映する
+        }
+        applyTheme();
+    });
+});
+
+/** 表は横スクロール枠で包み、画面全体の横溢れを防ぐ（キーボードでもスクロール可能）。 */
+document.querySelectorAll('table').forEach((table) => {
+    if (table.parentElement?.classList.contains('table-scroll')) {
+        return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'group');
+    const caption = table.querySelector('caption')?.textContent.trim();
+    wrap.setAttribute('aria-label', caption ? `${caption}（横にスクロールできます）` : '表（横にスクロールできます）');
+    table.replaceWith(wrap);
+    wrap.append(table);
+});
+
+/** 送信中は二重送信を防ぎ、状態を読み上げ領域に出す（検証エラーで戻った場合は pageshow で解除）。 */
+document.querySelectorAll('form[method="POST" i]:not([data-download])').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (event.defaultPrevented || form.hasAttribute('aria-busy')) {
+            event.preventDefault();
+            return;
+        }
+        const live = document.getElementById('live-status');
+        if (live) {
+            live.textContent = '処理中です。しばらくお待ちください。';
+        }
+        form.setAttribute('aria-busy', 'true');
+    });
+});
+window.addEventListener('pageshow', () => {
+    const live = document.getElementById('live-status');
+    if (live) {
+        live.textContent = '';
+    }
+    document.querySelectorAll('form[aria-busy]').forEach((form) => form.removeAttribute('aria-busy'));
+});
+window.addEventListener('offline', () => {
+    const live = document.getElementById('live-alert');
+    if (live) {
+        live.textContent = '通信できません。接続を確認してからもう一度お試しください。';
+    }
+});
+window.addEventListener('online', () => {
+    const live = document.getElementById('live-alert');
+    if (live) {
+        live.textContent = '';
+    }
+});
+
 document.querySelectorAll('[data-allocations-form]').forEach((form) => {
-    form.addEventListener('submit', () => {
+    form.addEventListener('submit', (event) => {
+        if (event.defaultPrevented) {
+            return;
+        }
         const amounts = {};
         const inputs = form.querySelectorAll('[data-expense-id]');
         inputs.forEach((input) => {

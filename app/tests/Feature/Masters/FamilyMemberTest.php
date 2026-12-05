@@ -33,7 +33,7 @@ class FamilyMemberTest extends TestCase
 
     public function test_navigation_links_are_shown(): void
     {
-        $this->actingAs($this->alice)->get(route('home'))
+        $this->actingAs($this->alice)->get(route('settings'))
             ->assertOk()
             ->assertSee(route('family-members.index'), false)
             ->assertSee(route('medical-providers.index'), false);
