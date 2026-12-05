@@ -95,6 +95,7 @@ Route::middleware(['auth', EnsureAccountStillAllowed::class])->group(function ()
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
             Route::get('/{draft}', 'show')->name('show');
+            Route::delete('/{draft}', 'destroy')->name('destroy');
             Route::post('/{draft}/run', 'run')->middleware('throttle:30,1')->name('run');
             Route::post('/{draft}/replace', 'replace')->name('replace');
             Route::post('/{draft}/retry', 'retry')->name('retry');

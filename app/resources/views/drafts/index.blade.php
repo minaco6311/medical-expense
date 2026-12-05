@@ -82,21 +82,37 @@
 
     <section class="app-panel" aria-labelledby="pending-heading">
         <h2 id="pending-heading">未確認の下書き（続きから確認する）</h2>
+        <p><a href="{{ route('expenses.trash') }}">ゴミ箱を開く</a></p>
         @forelse ($drafts as $draft)
             @if ($loop->first)
-                <ul>
+                <ul class="receipt-draft-list" role="list">
             @endif
-            <li>
-                <a href="{{ route('drafts.show', $draft) }}">下書き #{{ $draft->id }}</a>
-                <span data-draft-state="{{ $draft->id }}">{{ $draft->state->label() }}</span>
-                @if ($draft->failureMessage())
-                    （{{ $draft->failureMessage() }}）
-                @endif
-                @if ($draft->medicalExpense->receipt)
-                    <a href="{{ route('expenses.receipt.show', $draft->medical_expense_id) }}" target="_blank" rel="noopener noreferrer">画像を開く</a>
-                @else
-                    <small>画像なし</small>
-                @endif
+            <li class="receipt-draft-row">
+                <div class="receipt-draft-info">
+                    <a href="{{ route('drafts.show', $draft) }}">下書き #{{ $draft->id }}</a>
+                    <span data-draft-state="{{ $draft->id }}">{{ $draft->state->label() }}</span>
+                    @if ($draft->failureMessage())
+                        <small>{{ $draft->failureMessage() }}</small>
+                    @endif
+                    @if ($draft->medicalExpense->receipt)
+                        <a href="{{ route('expenses.receipt.show', $draft->medical_expense_id) }}" target="_blank" rel="noopener noreferrer">画像を開く</a>
+                    @else
+                        <small>画像なし</small>
+                    @endif
+                </div>
+                <details class="receipt-draft-trash" @if (session('trash_draft_id') === $draft->id) open @endif>
+                    <summary class="button button-secondary">ゴミ箱へ</summary>
+                    <form method="POST" action="{{ route('drafts.destroy', $draft) }}">
+                        @csrf
+                        @method('DELETE')
+                        <p>画像付きの下書きは画像も一緒に移動します。ゴミ箱から復元できます。</p>
+                        <p><label><input type="checkbox" name="confirm[trash_draft]" value="1" required> この下書きをゴミ箱へ移す</label></p>
+                        @if (in_array($draft->medicalExpense->year(), $filedYears, true))
+                            <p><label><input type="checkbox" name="confirm[filed_year]" value="1" required> 申告済みの年度の記録を変更することを確認しました</label></p>
+                        @endif
+                        <button type="submit">下書きをゴミ箱へ移す</button>
+                    </form>
+                </details>
             </li>
             @if ($loop->last)
                 </ul>

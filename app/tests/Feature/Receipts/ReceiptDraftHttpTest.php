@@ -199,6 +199,54 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->assertTrue($draft->candidates['amount_requires_review']);
     }
 
+    public function test_trashing_a_draft_from_the_list_is_confirmed_and_reversible(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+        $expense = $this->expenseOf($draft);
+        $receipt = $expense->receipt;
+        $trash = route('drafts.destroy', $draft);
+        $body = ['confirm' => ['trash_draft' => '1']];
+
+        $this->actingAs($this->bob)->delete($trash, $body)->assertNotFound();
+        $this->actingAs($this->alice)->get(route('drafts.index'))->assertSee($trash, false);
+        $this->delete($trash)->assertSessionHasErrors('trash_draft');
+        $this->assertNotSoftDeleted($expense);
+
+        $this->delete($trash, $body)->assertRedirect(route('drafts.index'));
+        $this->assertSoftDeleted($expense);
+        $this->assertTrue($this->disk()->exists($receipt->storage_key));
+        $this->get(route('drafts.index'))->assertDontSee(route('drafts.show', $draft), false);
+        $this->get(route('expenses.receipt.show', $expense))->assertNotFound();
+
+        $this->post(route('expenses.restore', $expense))->assertRedirect();
+        $this->assertNotSoftDeleted($expense);
+        $this->get(route('drafts.index'))->assertSee(route('drafts.show', $draft), false);
+        $this->get(route('expenses.receipt.show', $expense))->assertOk();
+        $this->assertSame([3600], $draft->refresh()->candidates['amount']);
+
+        $this->confirm($draft)->assertRedirect(route('drafts.index'));
+        $this->delete($trash, $body)->assertNotFound();
+        $this->assertNotSoftDeleted($expense);
+    }
+
+    public function test_draft_trash_uses_the_filed_year_confirmation(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+        $expense = $this->expenseOf($draft);
+        $expense->forceFill(['paid_on' => '2026-03-05'])->save();
+        $this->registerYear(2026, filed: true);
+
+        $url = route('drafts.destroy', $draft);
+        $this->actingAs($this->alice)->delete($url, ['confirm' => ['trash_draft' => '1']])
+            ->assertSessionHasErrors('trash_draft');
+        $this->assertNotSoftDeleted($expense);
+        $this->delete($url, ['confirm' => ['trash_draft' => '1', 'filed_year' => '1']])
+            ->assertRedirect(route('drafts.index'));
+        $this->assertSoftDeleted($expense);
+    }
+
     public function test_review_remains_usable_after_the_receipt_image_is_deleted(): void
     {
         $this->fakeOcr();

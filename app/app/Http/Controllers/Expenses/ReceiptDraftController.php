@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Expenses;
 
 use App\Enums\DraftState;
+use App\Models\CalendarYear;
 use App\Models\FamilyMember;
 use App\Models\ReceiptDraft;
 use App\Services\Expenses\ConfirmationRequired;
+use App\Services\Expenses\ExpenseRecorder;
 use App\Services\Receipts\Drafts\BatchTooLarge;
 use App\Services\Receipts\Drafts\ReceiptDraftReview;
 use App\Services\Receipts\Drafts\ReceiptDraftService;
@@ -16,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 /**
@@ -43,6 +46,7 @@ final class ReceiptDraftController
             'operationId' => ReceiptDraftService::newOperationId(),
             'batchMax' => $this->drafts->batchMax(),
             'maxBytes' => $this->processor->maxBytesLabel(),
+            'filedYears' => CalendarYear::query()->ownedBy($user)->whereNotNull('filed_at')->pluck('year')->all(),
             'unconfirmedCount' => (clone $base)->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))->count(),
             'drafts' => (clone $base)->with('medicalExpense.receipt')
                 ->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))
@@ -197,6 +201,29 @@ final class ReceiptDraftController
             $member?->name ?? '家族',
             number_format((int) $expense->paid_amount),
         ));
+    }
+
+    public function destroy(Request $request, string $draft, ExpenseRecorder $recorder): RedirectResponse
+    {
+        $model = $this->findOwned($request, $draft);
+        $expense = $model->medicalExpense;
+        abort_unless($expense->isDraft(), 404);
+        Gate::authorize('delete', $expense);
+
+        $confirmed = $this->confirmed($request);
+        if (! in_array('trash_draft', $confirmed, true)) {
+            return to_route('drafts.index')->with('trash_draft_id', $model->id)
+                ->withErrors(['trash_draft' => '下書きをゴミ箱へ移すには確認欄にチェックしてください。']);
+        }
+
+        try {
+            $recorder->trash($request->user(), $expense, $confirmed, draftOnly: true);
+        } catch (ConfirmationRequired $e) {
+            return to_route('drafts.index')->with('trash_draft_id', $model->id)
+                ->withErrors(['trash_draft' => $e->messages['filed_year']]);
+        }
+
+        return to_route('drafts.index')->with('status', '下書きをゴミ箱へ移しました。ゴミ箱から復元できます。');
     }
 
     private function findOwned(Request $request, string $id): ReceiptDraft

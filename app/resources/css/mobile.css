@@ -169,6 +169,23 @@
     .receipt-import-result { grid-template-columns: minmax(0, 1fr); }
 }
 
+.receipt-draft-list { list-style: none; margin: 0; padding: 0; }
+.receipt-draft-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem .65rem;
+    padding-block: .35rem;
+    border-top: 1px solid var(--border);
+}
+.receipt-draft-info { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .65rem; }
+.receipt-draft-info a { display: inline-flex; min-height: 44px; align-items: center; }
+.receipt-draft-trash { margin-inline-start: auto; }
+.receipt-draft-trash[open] { flex-basis: 100%; }
+.receipt-draft-trash summary::-webkit-details-marker { display: none; }
+.receipt-draft-trash form { display: block; margin-block-start: .4rem; padding: .65rem; border-radius: .65rem; background: var(--page); }
+
 .receipt-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
 .receipt-review-main { min-width: 0; display: grid; gap: .8rem; }
 .receipt-review-image { align-self: start; }

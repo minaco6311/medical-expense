@@ -94,12 +94,13 @@ class ExpenseRecorder
     }
 
     /** ゴミ箱へ移す（論理削除）。 */
-    public function trash(User $owner, MedicalExpense $expense, array $confirmed = []): void
+    public function trash(User $owner, MedicalExpense $expense, array $confirmed = [], bool $draftOnly = false): void
     {
-        DB::transaction(function () use ($owner, $expense, $confirmed): void {
+        DB::transaction(function () use ($owner, $expense, $confirmed, $draftOnly): void {
             $this->lockOwner($owner);
 
             $fresh = MedicalExpense::query()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
+            abort_if($draftOnly && ! $fresh->isDraft(), 404);
             $this->assertConfirmed($owner, $confirmed, '削除', [$fresh->year()]);
 
             $fresh->delete();
