@@ -1,6 +1,6 @@
 # 医療費集計ノート（医療費控除用）
 
-家族の医療費を暦年ごとに管理し、確定申告の準備に使うローカルアプリです。
+家族の医療費を暦年ごとに管理し、確定申告の準備に使うローカルアプリです。領収書を撮影・取り込み、日本語OCRで入力を補助します。医療費・交通費と補填を集計し、国税庁の医療費集計フォームに出力できます。
 
 ## ローカル起動
 
@@ -73,28 +73,37 @@ Chromeで作成時と同じアカウントにログインし、ZIPとパスワ�
 
 ## 開発とテスト
 
-Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、PHPUnit 12をDocker Composeで実行します。
+Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、Blade、Tailwind CSS、PHPUnit 12、PlaywrightをDocker Composeで実行します。OCRはImageMagickとTesseractの日本語・英語モデルを使います。
+
+PHPUnitはメモリ上のSQLiteで動きます。実MySQLの同時更新とPlaywrightは、合成データだけを扱う別のComposeプロジェクトで実行できます。以下はiTermで実行します。
 
 ```sh
-docker compose config --quiet
-docker compose exec -T php vendor/bin/phpunit
-docker compose exec -T php php tests/mysql/compensation-concurrency.php
+MEDICAL_PORT=18725 APP_URL=http://localhost:18725 MEDICAL_DEMO_AUTH=true \
+  docker compose --env-file .env.example -p medical-expense-acceptance up -d --build --wait
+docker compose -p medical-expense-acceptance exec -T php php artisan migrate --force --seed
+docker compose -p medical-expense-acceptance exec -T php vendor/bin/phpunit
+docker compose -p medical-expense-acceptance exec -T php php tests/mysql/compensation-concurrency.php
+docker compose -p medical-expense-acceptance --profile acceptance run --rm browser
+docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/pwa.mjs
 ```
 
 Excel原本の構造と再計算は、合成データで確認できます。出力は作業用の一時ファイルです。再計算の期待値は対象7,000円と適用補填3,000円です。
 
 ```sh
 sample=$(mktemp)
-docker compose exec -T php php tests/excel/generate-sample.php > "$sample"
+docker compose -p medical-expense-acceptance exec -T php php tests/excel/generate-sample.php > "$sample"
 python3 app/tests/excel/verify-template.py references/input-01.xlsx "$sample"
-docker compose --profile acceptance run --rm -T spreadsheet-check < "$sample"
+docker compose -p medical-expense-acceptance --profile acceptance run --rm -T spreadsheet-check < "$sample"
 rm "$sample"
 ```
 
-Playwrightは開発用の合成アカウントを使います。合成データを投入した専用環境で実行します。
+受入用のComposeだけを停止するには `docker compose -p medical-expense-acceptance stop` を実行します。
 
-```sh
-MEDICAL_DEMO_AUTH=true docker compose up -d --wait
-docker compose --profile acceptance run --rm browser
-docker compose --profile acceptance run --rm browser tests/pwa.mjs
-```
+## 利用者によるChromeでの最終確認
+
+1. Chromeで `http://localhost:18724` を開きます。合成アカウントで確かめる場合は、iTermで `MEDICAL_DEMO_AUTH=true docker compose up -d --wait` を実行します。
+2. 家族と医療機関を選び、合成領収書を登録します。OCRの候補を修正してから確定し、一覧で検索と編集、集計で月・家族の絞り込みを確認します。
+3. Excelをダウンロードして件数と合計を確認します。設定からテーマを切り替え、合成データで暗号化バックアップのダウンロードと復元のプレビューを操作します。
+4. 対応端末でホーム画面に追加できることを確認します。ログアウト後、戻る操作で記録が表示されないことを確認します。
+
+Googleの実ログインはOAuth設定後、スマートフォンでの撮影はHTTPSで接続後に確認してください。申告サイトへの読み込みは、利用する年のフォームと手順を確認したうえで利用者が行います。
