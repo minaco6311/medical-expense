@@ -2,6 +2,9 @@
 <svg {{ $attributes->class('ui-icon') }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     @switch($name)
+        @case('chevron-right')
+            <path d="m9 5 7 7-7 7"/>
+            @break
         @case('camera')
             <path d="M3 6.5h4l1.5-2h7l1.5 2h4v13H3z"/><circle cx="12" cy="13" r="3.4"/>
             @break

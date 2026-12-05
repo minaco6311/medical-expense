@@ -143,7 +143,16 @@ async function receiptOcrWorkflow(page, masters, suffix, year) {
     await page.getByRole('button', { name: '取り込んで読み取る' }).click();
     const results = page.getByRole('region', { name: '取り込み結果' });
     await results.getByRole('status').filter({ hasText: '読み取り完了' }).waitFor();
-    await results.getByRole('link', { name: '内容を確認する' }).click();
+    const review = results.getByRole('link', { name: '内容を確認する' });
+    const actionBox = await review.boundingBox();
+    const resultBox = await results.getByRole('listitem').boundingBox();
+    assert.ok(actionBox.height >= 44, '確認へのタップ領域');
+    assert.equal(await review.evaluate(link => getComputedStyle(link).backgroundColor), 'rgb(52, 76, 107)');
+    assert.ok(actionBox.x + actionBox.width <= resultBox.x + resultBox.width, '確認ボタンが結果の枠内に収まる');
+    if (page.viewportSize().width <= 600) {
+        assert.ok(actionBox.width >= resultBox.width - 30, 'スマートフォンの確認ボタンは行の幅いっぱい');
+    }
+    await review.click();
     const draftUrl = page.url();
     const preview = page.getByRole('link', { name: '画像を拡大して開く' });
     await preview.locator('img').evaluate(image => image.decode());

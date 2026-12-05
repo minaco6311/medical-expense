@@ -17,21 +17,34 @@
     @if (session('batch_results'))
         <section class="app-panel" aria-labelledby="batch-heading">
             <h2 id="batch-heading">取り込み結果</h2>
-            <ul>
+            <ul class="receipt-import-results" role="list">
                 @foreach (session('batch_results') as $result)
-                    <li>
-                        {{ $result['number'] }}枚目:
-                        @if ($result['error'])
-                            取り込めませんでした。{{ $result['error'] }}
-                            <a href="{{ route('expenses.create') }}">手入力で登録する</a>
-                        @else
-                            {{ $result['created'] ? '下書きを作りました' : '登録済みの下書きです（二重登録はしません）' }}
-                            <span role="status" data-draft-state="{{ $result['draft_id'] }}"
-                                  @if ($result['pending']) data-ocr-url="{{ route('drafts.run', $result['draft_id']) }}" @endif>{{ $result['state'] }}</span>
-                            @if ($result['failed'])
-                                {{ $result['reason'] }} 画像を見ながら手入力できます。
+                    <li class="receipt-import-result">
+                        <div class="receipt-import-result-info">
+                            <p><strong>{{ $result['number'] }}枚目</strong>
+                                @if ($result['error'])
+                                    取り込めませんでした。
+                                @else
+                                    {{ $result['created'] ? '下書きを作りました' : '登録済みの下書きです（二重登録はしません）' }}
+                                @endif
+                            </p>
+                            @if ($result['error'])
+                                <p>{{ $result['error'] }}</p>
+                            @else
+                                <p class="receipt-import-progress" role="status" data-draft-state="{{ $result['draft_id'] }}"
+                                   @if ($result['pending']) data-ocr-url="{{ route('drafts.run', $result['draft_id']) }}" @endif>{{ $result['state'] }}</p>
+                                @if ($result['failed'])
+                                    <p>{{ $result['reason'] }} 画像を見ながら手入力できます。</p>
+                                @endif
                             @endif
-                            <a href="{{ route('drafts.show', $result['draft_id']) }}">内容を確認する</a>
+                        </div>
+                        @if ($result['error'])
+                            <a class="button button-secondary receipt-import-action" href="{{ route('expenses.create') }}">手入力で登録する</a>
+                        @else
+                            <a class="button receipt-import-action" href="{{ route('drafts.show', $result['draft_id']) }}">
+                                内容を確認する
+                                <x-ui-icon name="chevron-right" />
+                            </a>
                         @endif
                     </li>
                 @endforeach
