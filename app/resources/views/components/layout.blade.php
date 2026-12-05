@@ -21,6 +21,7 @@
                     <li><a href="{{ route('drafts.index') }}" @if (request()->routeIs('drafts.*')) aria-current="page" @endif>領収書の取り込み</a></li>
                     <li><a href="{{ route('compensations.index') }}" @if (request()->routeIs('compensations.*')) aria-current="page" @endif>補填</a></li>
                     <li><a href="{{ route('years.index') }}" @if (request()->routeIs('years.*')) aria-current="page" @endif>年度</a></li>
+                    <li><a href="{{ route('backup.index') }}" @if (request()->routeIs('backup.*')) aria-current="page" @endif>バックアップ</a></li>
                     <li><a href="{{ route('family-members.index') }}" @if (request()->routeIs('family-members.*')) aria-current="page" @endif>家族</a></li>
                     <li><a href="{{ route('medical-providers.index') }}" @if (request()->routeIs('medical-providers.*')) aria-current="page" @endif>医療機関</a></li>
                 </ul>

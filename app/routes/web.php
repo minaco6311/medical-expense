@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Backup\BackupController;
 use App\Http\Controllers\Compensations\CompensationController;
 use App\Http\Controllers\Exports\MedicalTaxExportController;
 use App\Http\Controllers\Expenses\CalendarYearController;
@@ -95,6 +96,15 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('/{compensation}', 'destroy')->whereNumber('compensation')->name('destroy');
         Route::get('/{compensation}/allocations', 'allocations')->whereNumber('compensation')->name('allocations.edit');
         Route::put('/{compensation}/allocations', 'allocate')->whereNumber('compensation')->name('allocations.update');
+    });
+
+    // 暗号化バックアップの作成と、同じアカウントへの復元（プレビュー → 確認）。
+    Route::prefix('backup')->name('backup.')->controller(BackupController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::post('/download', 'download')->middleware('throttle:10,1')->name('download');
+        Route::post('/restore/preview', 'preview')->middleware('throttle:10,1')->name('preview');
+        Route::post('/restore', 'restore')->middleware('throttle:10,1')->name('restore');
+        Route::post('/restore/cancel', 'cancel')->name('cancel');
     });
 
     // 年度の登録と申告済みの設定（年単位の操作）。{year} は西暦。

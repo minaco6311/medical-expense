@@ -12,9 +12,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withCommands([\App\Console\Commands\PurgePendingReceipts::class])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: [PrivateWebResponse::class]);
+        $middleware->trimStrings(except: ['backup_password', 'backup_password_confirmation']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'backup_password']);
+        $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'backup_password', 'backup_password_confirmation']);
         $exceptions->report(function (QueryException $error): void {
             $sqlState = (string) $error->getCode();
             Log::error('Database operation failed.', [

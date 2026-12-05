@@ -207,6 +207,70 @@ async function excelWorkflow(page) {
     await page.getByText(/2024年／明細（1記録1行）／[0-9,]+行/).first().waitFor();
 }
 
+async function backupWorkflow(page, masters, suffix) {
+    const notes = `復元検証用の合成記録 ${suffix}`;
+    await page.goto('/expenses/create');
+    await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
+    await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
+    await page.getByLabel('通院日', { exact: true }).fill('2021-07-02');
+    await page.getByLabel('支払額（円）').fill('862');
+    await page.getByLabel('診療・治療', { exact: true }).check();
+    await page.getByLabel('備考').fill(notes);
+    await page.getByRole('button', { name: '確定して保存' }).click();
+    await page.waitForURL('**/expenses');
+
+    const listUrl = `/expenses?q=${encodeURIComponent(notes)}`;
+    await page.goto(listUrl);
+    await page.getByRole('link', { name: '詳細', exact: true }).click();
+    await page.getByLabel('画像をアップロードする').setInputFiles(receiptFixture);
+    await page.getByRole('button', { name: 'アップロードする', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '領収書の画像を保存しました' }).waitFor();
+    const originalExpenseUrl = page.url();
+
+    const password = 'playwright-synthetic-passphrase-2026';
+    await page.goto('/backup');
+    const make = page.getByRole('region', { name: 'バックアップを作成する' });
+    await make.getByLabel(/パスワード（\d+文字以上）/).fill(password);
+    await make.getByLabel('パスワード（確認）').fill(password);
+    const downloadEvent = page.waitForEvent('download');
+    await make.getByRole('button', { name: '暗号化バックアップをダウンロード' }).click();
+    const archive = await downloadEvent;
+    assert.match(archive.suggestedFilename(), /^medical-expense-backup-\d{8}-\d{6}\.zip$/);
+
+    await page.goto(originalExpenseUrl);
+    await page.getByRole('button', { name: 'ゴミ箱へ', exact: true }).click();
+    await page.waitForURL('**/expenses');
+    await page.goto('/expenses/trash');
+    const row = page.getByRole('row').filter({ hasText: '862円' }).filter({ hasText: masters.family });
+    await row.getByRole('checkbox', { name: /完全に削除することを確認/ }).check();
+    await row.getByRole('button', { name: '完全に削除', exact: true }).click();
+    await row.waitFor({ state: 'detached' });
+
+    await page.goto('/backup');
+    const restore = page.getByRole('region', { name: 'バックアップから復元する' });
+    await restore.getByLabel('バックアップファイル（.zip）').setInputFiles({
+        name: archive.suggestedFilename(),
+        mimeType: 'application/zip',
+        buffer: await readFile(await archive.path()),
+    });
+    await restore.getByLabel('パスワード', { exact: true }).fill(password);
+    await restore.getByRole('button', { name: '内容を検証して確認する' }).click();
+    const preview = page.getByRole('table', { name: '復元される内容' });
+    await preview.getByRole('row', { name: /医療費・交通費の記録/ }).getByRole('cell').nth(0).filter({ hasText: '1件' }).waitFor();
+    await page.getByLabel('パスワード（もう一度入力）').fill(password);
+    await page.getByRole('checkbox', { name: /上の内容を確認しました/ }).check();
+    await page.getByRole('button', { name: 'この内容で復元する' }).click();
+    await page.getByRole('status').filter({ hasText: /復元しました（追加 [1-9][0-9]* 件）/ }).waitFor();
+    await page.goto(listUrl);
+    await page.getByRole('link', { name: '詳細', exact: true }).click();
+    await page.getByText(notes, { exact: true }).waitFor();
+    const image = await page.getByRole('link', { name: '原寸で開く' }).getAttribute('href');
+    assert.ok(image);
+    const imageResponse = await page.request.get(image);
+    assert.equal(imageResponse.status(), 200);
+    assert.equal(imageResponse.headers()['content-type'], 'image/png');
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
@@ -228,9 +292,10 @@ try {
             await receiptOcrWorkflow(page, masters, suffix);
             await summaryWorkflow(page, masters);
             await excelWorkflow(page);
+            await backupWorkflow(page, masters, suffix);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、家族・月別集計・Excelダウンロード`);
+            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、集計・Excel、暗号化バックアップ・復元`);
         } finally {
             await context.close();
         }
