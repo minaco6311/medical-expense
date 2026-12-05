@@ -17,6 +17,7 @@
                 <ul>
                     <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif>ホーム</a></li>
                     <li><a href="{{ route('expenses.index') }}" @if (request()->routeIs('expenses.*')) aria-current="page" @endif>医療費・交通費</a></li>
+                    <li><a href="{{ route('drafts.index') }}" @if (request()->routeIs('drafts.*')) aria-current="page" @endif>領収書の取り込み</a></li>
                     <li><a href="{{ route('compensations.index') }}" @if (request()->routeIs('compensations.*')) aria-current="page" @endif>補填</a></li>
                     <li><a href="{{ route('years.index') }}" @if (request()->routeIs('years.*')) aria-current="page" @endif>年度</a></li>
                     <li><a href="{{ route('family-members.index') }}" @if (request()->routeIs('family-members.*')) aria-current="page" @endif>家族</a></li>

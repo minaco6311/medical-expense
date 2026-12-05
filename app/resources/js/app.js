@@ -1,3 +1,5 @@
+import './receipt-ocr.js';
+
 document.documentElement.dataset.appReady = 'true';
 
 document.querySelectorAll('[data-allocations-form]').forEach((form) => {

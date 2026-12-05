@@ -130,6 +130,45 @@ async function compensationWorkflow(page, expenseId, suffix) {
     return allocationUrl;
 }
 
+async function receiptOcrWorkflow(page, masters, suffix) {
+    await page.goto('/drafts');
+    assert.equal(await page.locator('#camera').getAttribute('capture'), 'environment');
+    await page.locator('#library').setInputFiles(receiptFixture);
+    await page.getByRole('button', { name: '取り込んで読み取る' }).click();
+    const results = page.getByRole('region', { name: '取り込み結果' });
+    await results.getByRole('status').filter({ hasText: '読み取り完了' }).waitFor();
+    await results.getByRole('link', { name: '内容を確認する' }).click();
+    const draftUrl = page.url();
+    const candidates = page.getByRole('region', { name: /読み取り結果/ });
+    for (const candidate of ['標本中央病院', 'テスト ハナコ', '2024-02-29', '3,600円']) {
+        await candidates.getByText(candidate, { exact: false }).waitFor();
+    }
+    await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
+    await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
+    await page.getByLabel('支払額（円）', { exact: true }).fill('3700');
+    await page.getByLabel('控除対象額（円）', { exact: true }).fill('3500');
+    const notes = `OCR 合成記録 ${suffix}`;
+    await page.getByLabel('備考').fill(notes);
+    await page.getByRole('button', { name: '下書きとして保存' }).click();
+    await page.getByRole('status').filter({ hasText: '下書きとして保存しました' }).waitFor();
+    await page.goto('/drafts');
+    const draftLink = page.getByRole('link', { name: `下書き #${new URL(draftUrl).pathname.split('/').at(-1)}`, exact: true });
+    await draftLink.click();
+    assert.equal(await page.getByLabel('支払額（円）', { exact: true }).inputValue(), '3700');
+
+    await page.getByRole('button', { name: '確認して確定' }).click();
+    await page.getByRole('alert').filter({ hasText: '確認したことにチェック' }).waitFor();
+    await page.locator('input[name="reviewed"]').check();
+    await page.getByRole('button', { name: '確認して確定' }).click();
+    const duplicate = page.getByRole('region', { name: '内容の確認・修正' }).locator('input[name="confirm[duplicate]"]');
+    await duplicate.waitFor();
+    await duplicate.check();
+    await page.locator('input[name="reviewed"]').check();
+    await page.getByRole('button', { name: '確認して確定' }).click();
+    await page.getByRole('status').filter({ hasText: '3,700 円を登録しました' }).waitFor();
+    return draftUrl;
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
@@ -148,9 +187,10 @@ try {
             const masters = await masterRecords(page, suffix);
             const { receiptUrl, expenseId } = await expenseRecords(page, masters, suffix);
             const allocationUrl = await compensationWorkflow(page, expenseId, suffix);
+            await receiptOcrWorkflow(page, masters, suffix);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px マスタ・医療費・画像・ゴミ箱・補填の操作と所有者分離`);
+            console.log(`PASS ${viewport.width}px 医療費・画像・補填の操作と、実OCRでの下書き・修正・確定`);
         } finally {
             await context.close();
         }

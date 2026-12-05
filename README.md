@@ -25,6 +25,12 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 スマートフォンからアクセスする場合は、端末が信頼する証明書でHTTPSを構成してください。デスクトップのChromeで `localhost` を開く構成はローカルテスト用です。[PWAの安全な接続条件](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
 
+### 撮影・日本語OCR
+
+「領収書の取り込み」で背面カメラまたは写真ライブラリを選びます。初期設定では一度に10枚までで、画像ごとに下書きを作成します。下書きには、専用Docker内のTesseractで読み取った医療機関、氏名、支払日、支払額の候補が表示されます。
+
+「内容を確認する」で画像と入力値を照合し、必要に応じて修正します。「下書きとして保存」で中断でき、「確認して確定」で記録を登録します。読み取りが完了しなかった場合は、下書きから再試行するか、画像を見ながら入力してください。登録後は同じ画面から続けて撮影できます。
+
 ## Google認証
 
 利用者がGoogle Cloudでウェブアプリ用OAuthクライアントを作り、承認済みリダイレクトURIに `http://localhost:18724/auth/google/callback` を登録します。このプロジェクトのローカルの `.env` に以下を設定して `docker compose up -d --wait` で反映します。

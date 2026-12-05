@@ -20,7 +20,7 @@ final class PrivateWebResponseTest extends TestCase
         $this->actingAs($user)->get('/expenses')
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')
-            ->assertHeader('Referrer-Policy', 'no-referrer');
+            ->assertHeader('Referrer-Policy', 'same-origin');
         $this->getJson('/family-members/candidates')
             ->assertOk()
             ->assertHeader('Cache-Control', 'no-store, private')

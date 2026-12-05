@@ -71,6 +71,29 @@ final class ReceiptStorage
         return preg_match(self::KEY_PATTERN, $key, $m) === 1 && (int) $m[1] === $ownerId;
     }
 
+    /**
+     * 全寸版の画像データ（OCR など、サーバー内の処理用）。キーが所有者のものでなければ読まない。
+     *
+     * @throws ReceiptStorageFailure
+     */
+    public function contents(Receipt $receipt): string
+    {
+        if (! self::keyBelongsTo($receipt->storage_key, $receipt->owner_id)) {
+            throw new ReceiptStorageFailure('領収書の画像を読み出せませんでした。');
+        }
+
+        try {
+            $bytes = $this->disk()->get($receipt->storage_key);
+        } catch (Throwable) {
+            $bytes = null;
+        }
+        if (! is_string($bytes) || $bytes === '') {
+            throw new ReceiptStorageFailure('領収書の画像を読み出せませんでした。');
+        }
+
+        return $bytes;
+    }
+
     /** 画像のストリーム応答。外部 URL は使わず、キャッシュ・MIME 推測を許さない。 */
     public function response(Receipt $receipt, bool $preview): StreamedResponse
     {

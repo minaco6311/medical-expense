@@ -8,6 +8,7 @@ use App\Http\Controllers\Compensations\CompensationController;
 use App\Http\Controllers\Expenses\CalendarYearController;
 use App\Http\Controllers\Expenses\MedicalExpenseController;
 use App\Http\Controllers\Expenses\ReceiptController;
+use App\Http\Controllers\Expenses\ReceiptDraftController;
 use App\Http\Controllers\Masters\FamilyMemberController;
 use App\Http\Controllers\Masters\MedicalProviderController;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +67,18 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/', 'show')->name('show');
             Route::get('/preview', 'preview')->name('preview');
             Route::post('/', 'store')->name('store');
+        });
+
+    // 領収書の撮影・一括取り込みと OCR 下書きの確認。{draft} は所有者に限定して取得する（他人の ID は 404）。
+    Route::prefix('drafts')->name('drafts.')->controller(ReceiptDraftController::class)
+        ->where(['draft' => '[0-9]+'])->group(function (): void {
+            Route::get('/', 'index')->name('index');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{draft}', 'show')->name('show');
+            Route::post('/{draft}/run', 'run')->middleware('throttle:30,1')->name('run');
+            Route::post('/{draft}/replace', 'replace')->name('replace');
+            Route::post('/{draft}/retry', 'retry')->name('retry');
+            Route::post('/{draft}/confirm', 'confirm')->name('confirm');
         });
 
     // 補填（給付）と配賦。{compensation} はコントローラで所有者に限定して取得する（他人の ID は 404）。

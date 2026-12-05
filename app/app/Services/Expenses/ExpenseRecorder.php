@@ -45,7 +45,14 @@ class ExpenseRecorder
                 }
             }
 
-            $this->assertConfirmed($owner, $confirmed, '登録', [self::yearOf($attributes['paid_on'] ?? null)], $attributes['paid_amount'] ?? null);
+            $this->assertConfirmed(
+                $owner,
+                $confirmed,
+                '登録',
+                [self::yearOf($attributes['paid_on'] ?? null)],
+                $attributes['paid_amount'] ?? null,
+                otherNeeds: $this->duplicateConfirmation($owner, null, $attributes, $confirmed),
+            );
 
             $expense = $owner->medicalExpenses()->make($attributes);
             if ($requestId !== null) {
@@ -77,6 +84,7 @@ class ExpenseRecorder
                 '変更',
                 [$fresh->year(), self::yearOf($attributes['paid_on'] ?? null)],
                 $amountChanged ? $newPaid : null,
+                otherNeeds: $this->duplicateConfirmation($owner, $fresh, $attributes, $confirmed),
             );
 
             $fresh->fill($attributes)->save();
@@ -176,6 +184,30 @@ class ExpenseRecorder
         return $amount !== null && ($amount === 0 || $amount >= self::LARGE_AMOUNT);
     }
 
+    private function duplicateConfirmation(User $owner, ?MedicalExpense $expense, array $attributes, array $confirmed): array
+    {
+        if (($attributes['status'] ?? null) !== 'confirmed' || in_array('duplicate', $confirmed, true)) {
+            return [];
+        }
+
+        if ($expense !== null && ! $expense->isDraft()
+            && ($attributes['family_member_id'] ?? null) === $expense->family_member_id
+            && ($attributes['medical_provider_id'] ?? null) === $expense->medical_provider_id
+            && ($attributes['paid_on'] ?? null) === $expense->paid_on?->format('Y-m-d')
+            && ($attributes['paid_amount'] ?? null) === $expense->paid_amount) {
+            return [];
+        }
+
+        $warnings = app(DuplicateExpenses::class)->warnings(
+            $owner,
+            $expense,
+            $attributes,
+            checkImage: $expense?->isDraft() ?? false,
+        );
+
+        return $warnings === [] ? [] : ['duplicate' => implode(' ', $warnings).'別件であることを確認してください。'];
+    }
+
     /**
      * @param  list<string>  $confirmed
      * @param  list<int|null>  $years  影響を受ける年度（元の年・移動先の年）
@@ -187,8 +219,9 @@ class ExpenseRecorder
         array $years,
         ?int $amountToCheck = null,
         bool $requireForceDelete = false,
+        array $otherNeeds = [],
     ): void {
-        $needs = [];
+        $needs = $otherNeeds;
 
         if ($requireForceDelete && ! in_array('force_delete', $confirmed, true)) {
             $needs['force_delete'] = 'この記録を完全に削除します。元に戻すことはできません。';

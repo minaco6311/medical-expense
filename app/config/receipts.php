@@ -16,4 +16,32 @@ return [
 
     // null のとき PHP の memory_limit を使う。テストや特殊環境で上書きする。
     'memory_limit_bytes' => null,
+
+    // 一度にまとめて登録できる画像の上限（1 画像 1 下書き）。
+    'batch_max' => (int) env('RECEIPT_BATCH_MAX', 10),
+
+    // OCR（専用 Docker の ImageMagick / Tesseract）。コマンドはすべて argv 配列で実行し、利用者の入力は渡さない。
+    'ocr' => [
+        // prlimit は空文字のときだけ使わない（テスト用）。設定されていて実行できないときは OCR を失敗にする。
+        'prlimit' => env('OCR_PRLIMIT', '/usr/bin/prlimit'),
+        'convert' => env('OCR_CONVERT', '/usr/bin/convert'),
+        'tesseract' => env('OCR_TESSERACT', '/usr/bin/tesseract'),
+        'languages' => env('OCR_LANGUAGES', 'jpn+eng'),
+        'psm' => (int) env('OCR_PSM', 6),
+
+        // 1 コマンドごとの制限（秒・バイト）。
+        'convert_timeout' => (int) env('OCR_CONVERT_TIMEOUT', 30),
+        'tesseract_timeout' => (int) env('OCR_TESSERACT_TIMEOUT', 60),
+        'cpu_seconds' => (int) env('OCR_CPU_SECONDS', 60),
+        'address_space' => (int) env('OCR_ADDRESS_SPACE', 2 * 1024 ** 3),
+        'file_size' => (int) env('OCR_FILE_SIZE', 256 * 1024 ** 2),
+        'max_output_bytes' => 262_144,
+
+        // 一時ファイルの置き場（null は sys_get_temp_dir()）。ここに 0700 の専用ディレクトリを作って使い、終了時に削除する。
+        'temp_root' => null,
+
+        // processing のまま止まった作業を回復するまでの秒数と、自動で引き継ぐ回数の上限。
+        'stale_after' => (int) env('OCR_STALE_AFTER', 300),
+        'max_attempts' => 3,
+    ],
 ];

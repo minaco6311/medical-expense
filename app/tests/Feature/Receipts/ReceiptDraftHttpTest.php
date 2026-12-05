@@ -1,0 +1,324 @@
+<?php
+
+namespace Tests\Feature\Receipts;
+
+use App\Enums\DraftState;
+use App\Models\MedicalExpense;
+use App\Models\Receipt;
+use App\Models\ReceiptDraft;
+
+/** 取り込み画面・確認画面・修正して確定・重複警告・所有者分離（OCR コマンドはスクリプトに差し替え）。 */
+class ReceiptDraftHttpTest extends DraftTestCase
+{
+    private function payload(array $overrides = []): array
+    {
+        return array_merge([
+            'kind' => 'medical',
+            'family_member_id' => (string) $this->aliceMember->id,
+            'medical_provider_id' => (string) $this->aliceProvider->id,
+            'paid_on' => '2024-02-29',
+            'paid_amount' => '3600',
+            'excluded' => '0',
+            'categories' => ['treatment'],
+            'reviewed' => '1',
+            'action' => 'confirm',
+        ], $overrides);
+    }
+
+    private function confirm(ReceiptDraft $draft, array $overrides = [], $user = null)
+    {
+        return $this->actingAs($user ?? $this->alice)->post(route('drafts.confirm', $draft), $this->payload($overrides));
+    }
+
+    private function expenseOf(ReceiptDraft $draft): MedicalExpense
+    {
+        return MedicalExpense::query()->whereKey($draft->medical_expense_id)->sole();
+    }
+
+    // ---- 取り込み ------------------------------------------------------------------------------
+
+    public function test_index_offers_rear_camera_and_multiple_selection_and_manual_entry(): void
+    {
+        $this->actingAs($this->alice)->get(route('drafts.index'))
+            ->assertOk()
+            ->assertSee('capture="environment"', false)
+            ->assertSee('multiple', false)
+            ->assertSee('name="operation_id"', false)
+            ->assertSee('一度に10枚まで')
+            ->assertSee(route('expenses.create'), false)
+            ->assertSee(route('expenses.create', ['kind' => 'transit']), false);
+    }
+
+    public function test_batch_upload_creates_one_draft_per_image_and_resubmission_adds_none(): void
+    {
+        $this->fakeOcr();
+        $operation = $this->operationId();
+        $post = fn () => $this->actingAs($this->alice)->post(route('drafts.store'), [
+            'operation_id' => $operation,
+            'images' => [$this->distinctPng(0), $this->distinctPng(1)],
+        ]);
+
+        $post()->assertRedirect(route('drafts.index'))->assertSessionHas('batch_results');
+        $this->assertCount(2, session('batch_results'));
+        $this->assertSame(2, ReceiptDraft::query()->count());
+
+        $post()->assertRedirect(route('drafts.index'));
+        $this->assertSame(2, ReceiptDraft::query()->count(), '再送しても下書きは増えない');
+        $this->assertSame(2, Receipt::query()->count());
+
+        foreach (ReceiptDraft::query()->get() as $draft) {
+            $this->postJson(route('drafts.run', $draft))->assertOk()->assertJsonPath('state', 'completed');
+        }
+
+        $this->actingAs($this->alice)->get(route('drafts.index'))
+            ->assertSee('未確認の下書き: 2件')
+            ->assertSee('読み取り完了');
+    }
+
+    public function test_batch_limit_and_missing_operation_id_are_rejected_with_nothing_registered(): void
+    {
+        $this->fakeOcr();
+        config(['receipts.batch_max' => 2]);
+
+        $this->actingAs($this->alice)->post(route('drafts.store'), [
+            'operation_id' => $this->operationId(),
+            'images' => [$this->distinctPng(0), $this->distinctPng(1), $this->distinctPng(2)],
+        ])->assertSessionHasErrors('images');
+        $this->assertStringContainsString('2枚まで', session('errors')->first('images'));
+
+        $this->actingAs($this->alice)->post(route('drafts.store'), ['images' => [$this->png()]])->assertSessionHasErrors('operation_id');
+        $this->actingAs($this->alice)->post(route('drafts.store'), ['operation_id' => $this->operationId()])->assertSessionHasErrors('images');
+
+        $this->assertSame(0, ReceiptDraft::query()->count());
+        $this->assertSame(0, MedicalExpense::query()->count());
+    }
+
+    public function test_unsupported_image_is_an_individual_error_with_a_manual_entry_path(): void
+    {
+        $this->fakeOcr();
+
+        $this->actingAs($this->alice)->post(route('drafts.store'), [
+            'operation_id' => $this->operationId(),
+            'images' => [$this->upload($this->image('gif'), 'a.gif'), $this->distinctPng(1)],
+        ])->assertRedirect(route('drafts.index'));
+
+        $results = session('batch_results');
+        $this->assertNotNull($results[0]['error']);
+        $this->assertNull($results[1]['error']);
+        $this->assertSame(1, ReceiptDraft::query()->count());
+
+        $this->actingAs($this->alice)->withSession(['batch_results' => $results])->get(route('drafts.index'))
+            ->assertSee('1枚目')
+            ->assertSee('取り込めませんでした')
+            ->assertSee('手入力で登録する');
+    }
+
+    // ---- 確認画面 --------------------------------------------------------------------------------
+
+    public function test_review_shows_image_candidates_and_preselects_normalized_master_matches(): void
+    {
+        $this->fakeOcr();
+        $member = $this->alice->familyMembers()->create(['name' => 'テストハナコ', 'color' => '#333333']);
+        $provider = $this->alice->medicalProviders()->create(['name' => '標本中央病院', 'type' => 'hospital']);
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertOk()
+            ->assertSee(route('expenses.receipt.preview', $draft->medical_expense_id), false)
+            ->assertSee(route('expenses.receipt.show', $draft->medical_expense_id), false)
+            ->assertSee('標本中央病院')
+            ->assertSee('テスト ハナコ')
+            ->assertSee('2024-02-29')
+            ->assertSee('3,600円')
+            ->assertSee('value="'.$member->id.'" selected', false)
+            ->assertSee('value="'.$provider->id.'" selected', false)
+            ->assertSee('手入力で別の明細を追加')
+            ->assertDontSee('12,000円')
+            ->assertDontSee('1,400円');
+
+        $this->assertSame('draft', $this->expenseOf($draft)->status->value, '表示しただけでは確定しない');
+    }
+
+    public function test_missing_items_and_unmatched_masters_are_shown(): void
+    {
+        $this->fakeOcr($this->printText("医療機関：未登録病院\n氏名：不明 太郎"));
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertOk()
+            ->assertSee('読み取れなかった項目')
+            ->assertSee('支払額')
+            ->assertSee('一致する家族が登録されていません')
+            ->assertSee('一致する登録がありません');
+    }
+
+    public function test_failed_ocr_shows_the_reason_and_allows_manual_entry_and_confirmation(): void
+    {
+        $this->fakeOcr('exit 3');
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertSee('読み取りに失敗しました')
+            ->assertSee('手入力で登録できます')
+            ->assertSee('読み取りをやり直す');
+
+        $this->confirm($draft, ['paid_amount' => '5000'])->assertRedirect(route('drafts.index'));
+        $this->assertSame(5000, $this->expenseOf($draft)->paid_amount);
+    }
+
+    // ---- 修正して確定 ----------------------------------------------------------------------------
+
+    public function test_nothing_is_confirmed_without_the_explicit_review_checkbox(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+
+        $this->confirm($draft, ['reviewed' => null])->assertSessionHasErrors('reviewed');
+
+        $expense = $this->expenseOf($draft);
+        $this->assertSame('draft', $expense->status->value);
+        $this->assertNull($expense->paid_amount, '候補は確認前に記録へ書かれない');
+    }
+
+    public function test_corrected_values_are_confirmed_and_completion_shows_member_amount_and_next_capture(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+
+        $this->confirm($draft, ['paid_amount' => '3,800', 'paid_on' => '2024-03-01'])
+            ->assertRedirect(route('drafts.index'));
+
+        $expense = $this->expenseOf($draft);
+        $this->assertSame('confirmed', $expense->status->value);
+        $this->assertSame(3800, $expense->paid_amount, '候補（3600）ではなく修正後の値');
+        $this->assertSame('2024-03-01', $expense->paid_on->format('Y-m-d'));
+        $this->assertSame($this->aliceMember->id, $expense->family_member_id);
+
+        $this->actingAs($this->alice)->get(route('drafts.index'))
+            ->assertSee('合成花子')
+            ->assertSee('3,800')
+            ->assertSee('続けて撮影')
+            ->assertSee('未確認の下書き: 0件');
+    }
+
+    public function test_draft_can_be_saved_without_confirming_and_resumed_later(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+
+        $this->confirm($draft, ['action' => 'save', 'paid_amount' => '', 'reviewed' => null])
+            ->assertRedirect(route('drafts.show', $draft));
+
+        $expense = $this->expenseOf($draft);
+        $this->assertSame('draft', $expense->status->value);
+        $this->assertSame($this->aliceMember->id, $expense->family_member_id);
+
+        $this->actingAs($this->alice)->get(route('drafts.index'))->assertSee('未確認の下書き: 1件')->assertSee(route('drafts.show', $draft), false);
+    }
+
+    public function test_invalid_correction_keeps_the_draft_and_shows_errors(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+
+        $this->confirm($draft, ['family_member_id' => (string) $this->bobMember->id])->assertSessionHasErrors('family_member_id');
+        $this->confirm($draft, ['paid_amount' => ''])->assertSessionHasErrors('paid_amount');
+
+        $this->assertSame('draft', $this->expenseOf($draft)->status->value);
+    }
+
+    // ---- 重複警告 --------------------------------------------------------------------------------
+
+    public function test_same_member_provider_date_and_amount_warns_and_can_be_registered_as_a_separate_record(): void
+    {
+        $this->fakeOcr();
+        $this->createExpense(['paid_on' => '2024-02-29', 'paid_amount' => 3600]);
+        $draft = $this->oneDraft();
+
+        // 家族・医療機関を選んで下書き保存すると、候補の日付・金額と合わせて重複を事前に表示する。
+        $this->confirm($draft, ['action' => 'save', 'reviewed' => null])->assertRedirect(route('drafts.show', $draft));
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))->assertSee('同じ家族・医療機関・日付・金額');
+
+        $this->confirm($draft)->assertSessionHas('confirmations', fn (array $c): bool => isset($c['duplicate']));
+        $this->assertSame('draft', $this->expenseOf($draft)->status->value, '確認前は登録されない');
+
+        $this->confirm($draft, ['confirm' => ['duplicate' => '1']])->assertRedirect(route('drafts.index'));
+
+        $this->assertSame('confirmed', $this->expenseOf($draft)->status->value);
+        $this->assertSame(2, MedicalExpense::query()->where('paid_on', '2024-02-29')->where('paid_amount', 3600)->count(), '同日同額でも別件として登録できる');
+    }
+
+    public function test_the_same_image_hash_warns_within_the_owner_only(): void
+    {
+        $this->fakeOcr();
+
+        // 別の所有者が同じ画像を持っていても、警告にならない。
+        $this->oneDraft(null, null, $this->bob);
+
+        $first = $this->oneDraft();
+        $this->confirm($first)->assertRedirect(route('drafts.index'));
+
+        $second = $this->oneDraft();
+        $this->confirm($second, ['paid_on' => '2024-03-10', 'paid_amount' => '4100'])
+            ->assertSessionHas('confirmations', fn (array $c): bool => isset($c['duplicate']) && str_contains($c['duplicate'], '同じ画像'));
+        $this->assertSame('draft', $this->expenseOf($second)->status->value);
+
+        $this->confirm($second, ['paid_on' => '2024-03-10', 'paid_amount' => '4100', 'confirm' => ['duplicate' => '1']])
+            ->assertRedirect(route('drafts.index'));
+        $this->assertSame('confirmed', $this->expenseOf($second)->status->value);
+    }
+
+    // ---- 再試行・差替え ---------------------------------------------------------------------------
+
+    public function test_retry_and_image_replacement_from_the_review_page(): void
+    {
+        $this->fakeOcr('exit 3');
+        $draft = $this->oneDraft();
+        $this->assertSame(DraftState::Failed, $draft->state);
+
+        $this->fakeOcr();
+        $this->actingAs($this->alice)->post(route('drafts.retry', $draft))->assertRedirect(route('drafts.show', $draft));
+        $this->assertSame(DraftState::Completed, $draft->refresh()->state);
+
+        $oldUuid = Receipt::query()->sole()->uuid;
+        $this->actingAs($this->alice)->post(route('drafts.replace', $draft), ['receipt' => $this->upload($this->image('png', 90, 45), 'new.png')])
+            ->assertRedirect(route('drafts.show', $draft));
+        $this->assertNotSame($oldUuid, Receipt::query()->sole()->uuid);
+        $this->assertSame(Receipt::query()->sole()->uuid, $draft->refresh()->receipt_uuid);
+
+        $this->actingAs($this->alice)->post(route('drafts.replace', $draft), ['receipt' => $this->upload($this->image('gif'), 'x.gif')])
+            ->assertSessionHasErrors('receipt');
+        $this->assertSame(1, Receipt::query()->count(), '不正な画像では差し替わらない');
+    }
+
+    // ---- 所有者分離 ------------------------------------------------------------------------------
+
+    public function test_another_owner_cannot_see_or_change_a_draft(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->bob)->get(route('drafts.show', $draft))->assertNotFound();
+        $this->actingAs($this->bob)->postJson(route('drafts.run', $draft))->assertNotFound();
+        $this->actingAs($this->bob)->post(route('drafts.retry', $draft))->assertNotFound();
+        $this->actingAs($this->bob)->post(route('drafts.replace', $draft), ['receipt' => $this->png()])->assertNotFound();
+        $this->confirm($draft, [
+            'family_member_id' => (string) $this->bobMember->id,
+            'medical_provider_id' => (string) $this->bobProvider->id,
+        ], $this->bob)->assertNotFound();
+
+        $this->actingAs($this->bob)->get(route('drafts.index'))
+            ->assertOk()
+            ->assertSee('未確認の下書き: 0件')
+            ->assertDontSee(route('drafts.show', $draft), false);
+
+        $this->assertSame('draft', $this->expenseOf($draft)->status->value);
+        $this->assertSame(DraftState::Completed, $draft->refresh()->state);
+    }
+
+    public function test_guests_are_redirected_to_login(): void
+    {
+        $this->get(route('drafts.index'))->assertRedirect(route('login'));
+        $this->post(route('drafts.store'))->assertRedirect(route('login'));
+    }
+}

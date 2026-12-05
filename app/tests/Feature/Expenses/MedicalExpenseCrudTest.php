@@ -8,6 +8,18 @@ use Illuminate\Support\Str;
 
 class MedicalExpenseCrudTest extends ExpenseTestCase
 {
+    public function test_same_day_same_amount_can_be_saved_as_a_separate_record_after_confirmation(): void
+    {
+        $this->createExpense();
+        $payload = $this->medicalPayload();
+        $this->actingAs($this->alice)->post(route('expenses.store'), $payload)
+            ->assertSessionHas('confirmations.duplicate');
+        $this->assertDatabaseCount('medical_expenses', 1);
+
+        $this->post(route('expenses.store'), $payload + ['confirm' => ['duplicate' => '1']])
+            ->assertRedirect(route('expenses.index'));
+        $this->assertDatabaseCount('medical_expenses', 2);
+    }
     public function test_detail_is_visible_only_to_the_owner(): void
     {
         $expense = $this->createExpense(['notes' => '詳細画面テストの合成メモ']);
