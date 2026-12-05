@@ -329,9 +329,22 @@ async function responsiveWorkflow(page, viewport, year) {
     assert.equal(await page.getByRole('heading', { name: 'テーマ', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
 
-    for (const url of ['/', '/new', '/expenses', '/expenses/create', '/drafts', `/summary?year=${year}`, `/summary/export?year=${year}`, '/backup', '/settings']) {
+    const expectedTabs = [
+        ['/', 'ホーム'], ['/new', '＋登録'], ['/expenses', '一覧'],
+        ['/expenses/create', '＋登録'], ['/drafts', '＋登録'],
+        [`/summary?year=${year}`, '集計'], [`/summary/export?year=${year}`, 'Excel出力'],
+        ['/backup', '設定'], ['/settings', '設定'],
+    ];
+    for (const [url, expectedTab] of expectedTabs) {
         await page.goto(url);
         await page.locator('html[data-app-ready]').waitFor({ state: 'attached' });
+        const selected = nav.locator('[aria-current="page"]');
+        assert.equal(await selected.count(), 1, `選択中のタブは1件 ${url}`);
+        assert.equal(await selected.evaluate(link => link.getAttribute('aria-label') ?? link.textContent.trim()), expectedTab);
+        assert.ok(await selected.evaluate(link => getComputedStyle(link).backgroundColor !== 'rgba(0, 0, 0, 0)'));
+        const inactiveColors = await nav.locator('a:not([aria-current="page"])').evaluateAll(links =>
+            links.map(link => getComputedStyle(link).backgroundColor));
+        assert.ok(inactiveColors.every(color => color === 'rgba(0, 0, 0, 0)'), `選択中以外は背景なし ${url}`);
         const { overflow, width, scrollWidth } = await page.evaluate(() => {
             const { clientWidth: width, scrollWidth } = document.documentElement;
             const overflow = scrollWidth > width + 1

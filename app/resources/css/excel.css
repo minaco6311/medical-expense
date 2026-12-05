@@ -1,4 +1,4 @@
-:root { --excel-green: #217346; --excel-highlight: #e5f3eb; --excel-ink: #175231; }
+:root { --excel-green: #217346; --excel-ink: #175231; }
 
 .excel-icon {
     display: inline-grid;
@@ -22,7 +22,6 @@
 
 .app-nav .nav-excel { color: var(--excel-ink); }
 .app-nav .nav-excel .excel-icon { font-size: 1rem; }
-.app-nav .nav-excel:hover { background: var(--excel-highlight); }
 .app-nav .nav-excel[aria-current=page], .excel-button {
     background: var(--excel-green);
     color: #fff;

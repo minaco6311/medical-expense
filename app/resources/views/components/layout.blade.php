@@ -39,7 +39,7 @@
             <ul>
                 <li><a href="{{ route('home', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('home')) aria-current="page" @endif><x-ui-icon name="home" />ホーム</a></li>
                 <li><a href="{{ route('expenses.index') }}" @if ($inList) aria-current="page" @endif><x-ui-icon name="list" />一覧</a></li>
-                <li><a class="nav-create" href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><x-ui-icon name="add" />登録</a></li>
+                <li><a href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><x-ui-icon name="add" />登録</a></li>
                 <li><a href="{{ route('summary.index', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('summary.index')) aria-current="page" @endif><x-ui-icon name="chart" />集計</a></li>
                 <li><a class="nav-excel" href="{{ route('summary.export', $reportYear ? ['year' => $reportYear] : []) }}" @if ($inExcel) aria-current="page" @endif><x-excel-icon />Excel出力</a></li>
                 <li><a href="{{ route('settings') }}" @if ($inSettings) aria-current="page" @endif><x-ui-icon name="settings" />設定</a></li>

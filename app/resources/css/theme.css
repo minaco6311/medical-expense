@@ -95,7 +95,6 @@ section { margin-block: 1rem; }
     .app-nav { background: var(--surface); border-bottom: 1px solid var(--border); padding-inline: clamp(1rem, 3vw, 2rem); }
     .app-nav ul { width: min(100%, 1200px); margin-inline: auto; padding-block: .25rem; }
     .app-nav a { flex-direction: row; gap: .4rem; }
-    .app-nav .nav-create { margin-inline: .5rem; }
 }
 .app-main { overflow-wrap: anywhere; }
 .app-main ul:not([class]), .app-main ol:not([class]) { padding-inline-start: 1.4rem; }
@@ -124,9 +123,8 @@ section { margin-block: 1rem; }
 .metric-cards { margin-block: .8rem; }
 .month-chart__row { padding: .35rem .6rem; border-radius: .6rem; background: var(--surface); border: 1px solid var(--border); }
 .app-nav a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; font-weight: 650; padding: .35rem .7rem; border-radius: .65rem; text-decoration: none; }
-.app-nav a[aria-current=page], .app-nav a:hover { background: var(--soft); }
-.app-nav .nav-create { background: var(--accent-strong); color: var(--surface); }
-.app-nav .nav-create[aria-current=page], .app-nav .nav-create:hover { background: var(--accent); color: var(--surface); }
+.app-nav a[aria-current=page] { background: var(--soft); }
+.app-nav a:hover { text-decoration: underline; }
 .app-panel, .metric-card, .table-scroll { border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); box-shadow: var(--shadow); }
 .app-panel, .metric-card { padding: clamp(.9rem, 2vw, 1.35rem); }
 .metric-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .8rem; }
