@@ -24,6 +24,31 @@ class CalendarYear extends Model implements Ownable
 
     public const LAST_SUPPORTED_YEAR = 9999;
 
+    public static function selected(mixed $year): int
+    {
+        return is_string($year) && ctype_digit($year)
+            && (int) $year >= self::FIRST_SUPPORTED_YEAR && (int) $year <= self::LAST_SUPPORTED_YEAR
+            ? (int) $year
+            : (int) now()->year;
+    }
+
+    /** @return list<int> */
+    public static function options(User $owner, int $selected, array $additional = []): array
+    {
+        $years = array_merge(
+            [$selected, (int) now()->year],
+            $additional,
+            $owner->calendarYears()->pluck('year')->all(),
+            $owner->compensations()->distinct()->pluck('target_year')->all(),
+            $owner->medicalExpenses()->whereNotNull('paid_on')
+                ->selectRaw('SUBSTR(paid_on, 1, 4) as paid_year')->distinct()->pluck('paid_year')->all(),
+        );
+        $years = array_unique(array_map('intval', $years));
+        rsort($years);
+
+        return $years;
+    }
+
     /** filed_at は markFiled() / reopen() でのみ変更する。 */
     protected $fillable = [
         'year',

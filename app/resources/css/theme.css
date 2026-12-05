@@ -180,11 +180,11 @@ td form { margin-block-start: .25rem; }
         background: var(--surface);
         border-top: 1px solid var(--border);
     }
-    .app-nav ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .2rem; }
+    .app-nav ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .15rem; }
     .app-nav a { min-height: 52px; }
     .nav-create-wrap a { border-radius: 999px; }
     .app-user, .app-brand-detail { display: none; }
-    .app-nav a { padding: .25rem .2rem; font-size: .8rem; }
+    .app-nav a { padding: .25rem .1rem; font-size: clamp(.65rem, 3vw, .8rem); white-space: nowrap; }
     .app-main { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
     th, td { padding: .55rem .6rem; }
     .metric-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }

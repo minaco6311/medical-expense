@@ -108,6 +108,7 @@ final class MedicalTaxExportPlanner
                 ->where('status', 'confirmed')->whereBetween('paid_on', ["$year-01-01", "$year-12-31"]))
             ->groupBy('hash')->havingRaw('COUNT(*) > 1')->pluck('hash')->count();
         $figures = [
+            'records' => count($items),
             'rows' => count($rows),
             'eligible' => $eligible,
             'applied' => $applied,

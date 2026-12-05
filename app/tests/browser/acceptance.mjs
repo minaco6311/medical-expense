@@ -3,6 +3,10 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
+if (process.env.MEDICAL_EXPENSE_COMPOSE_PROJECT === 'medical-expense-local') {
+    throw new Error('書き込みを伴うPlaywrightは、利用用とは別のComposeプロジェクトで実行してください。');
+}
+
 const baseURL = 'http://127.0.0.1:8080';
 const receiptFixture = fileURLToPath(new URL('./fixtures/synthetic-receipt.png', import.meta.url));
 const viewports = [
@@ -192,12 +196,11 @@ async function summaryWorkflow(page, masters, year) {
 }
 
 async function excelWorkflow(page, year) {
-    await page.getByRole('link', { name: 'まとめで出力する（確認画面へ）' }).click();
-    await page.getByRole('heading', { name: `${year}年 Excel出力の確認` }).waitFor();
-    const preview = page.getByRole('table', { name: '出力前の確認' });
-    await preview.getByRole('row', { name: /出力件数/ }).getByRole('cell', { name: /行（上限 995行）/ }).waitFor();
-    await page.getByLabel('出力方式').selectOption('details');
-    await page.getByRole('button', { name: '方式を変えて確認する' }).click();
+    await page.getByRole('main').getByRole('link', { name: 'Excelに出力する' }).first().click();
+    await page.getByRole('heading', { name: 'Excel出力', exact: true }).waitFor();
+    assert.equal(await page.getByLabel('対象年', { exact: true }).inputValue(), String(year));
+    await page.getByText('995行。超える場合は、まとめ方式または対象記録をご確認ください。').waitFor();
+    await page.getByRole('radio', { name: '明細で出力する' }).check();
     await page.waitForURL(url => url.searchParams.get('mode') === 'details');
     await page.getByRole('checkbox', { name: /確定済みの記録だけを出力/ }).check();
     const downloadEvent = page.waitForEvent('download');
@@ -205,8 +208,9 @@ async function excelWorkflow(page, year) {
     const download = await downloadEvent;
     assert.equal(download.suggestedFilename(), `medical-expense-${year}-details.xlsx`);
     assert.equal((await readFile(await download.path())).subarray(0, 4).toString('hex'), '504b0304');
-    await page.reload();
-    await page.getByText(`${year}年／明細（1記録1行）／2行`, { exact: false }).first().waitFor();
+    const history = page.getByRole('table', { name: '出力履歴' }).locator('tbody tr').first();
+    await history.getByRole('cell', { name: `${year}年`, exact: true }).waitFor();
+    assert.deepEqual((await history.getByRole('cell').allTextContents()).slice(1), [`${year}年`, '明細', '2行']);
 }
 
 async function backupWorkflow(page, masters, suffix) {
@@ -283,7 +287,7 @@ async function responsiveWorkflow(page, viewport, year) {
     assert.equal(await page.getByRole('main').evaluate(main => main === document.activeElement), true);
     assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(link =>
         link.getAttribute('aria-label') ?? [...link.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()
-    )), ['ホーム', '一覧', '＋登録', '集計', '設定']);
+    )), ['ホーム', '一覧', '＋登録', '集計', 'Excel出力', '設定']);
     const navBox = await nav.boundingBox();
     if (viewport.width === 375) {
         assert.ok(navBox.y > viewport.height - 100);

@@ -269,7 +269,7 @@ class MedicalTaxExportTest extends CompensationTestCase
         $this->actingAs($this->alice);
 
         $page = $this->get(route('summary.export', ['year' => 2026, 'mode' => 'details']));
-        $page->assertOk()->assertSee('出力前の確認')->assertSee('補填の超過');
+        $page->assertOk()->assertSee('出力内容を確認')->assertSee('補填の超過');
         preg_match('~name="fingerprint" value="([0-9a-f]{64})"~', $page->getContent(), $m);
         $post = ['year' => '2026', 'mode' => 'details', 'fingerprint' => $m[1]];
 
@@ -296,6 +296,54 @@ class MedicalTaxExportTest extends CompensationTestCase
 
         $this->post(route('summary.export.download'), ['year' => '2026', 'mode' => 'summary', 'fingerprint' => $m[1], 'confirm' => '1'])
             ->assertRedirect()->assertSessionHasErrors('export');
+        $this->assertSame(0, ExcelExport::count());
+    }
+
+    public function test_preview_counts_records_and_rows_and_uses_the_whole_year(): void
+    {
+        $this->createExpense(['paid_on' => '2024-01-15', 'paid_amount' => 2500]);
+        $this->createExpense(['paid_on' => '2024-02-15', 'paid_amount' => 3000]);
+        $this->createExpense(['paid_on' => '2024-03-15', 'paid_amount' => 3500]);
+        $this->createExpense(['paid_on' => '2024-01-15', 'paid_amount' => 7000], $this->bob);
+        $this->actingAs($this->alice);
+
+        $parameters = ['year' => 2024, 'month' => 2, 'family_member_id' => 99999];
+        $response = $this->get(route('summary.export', $parameters))->assertOk();
+        $plan = $response->viewData('plan');
+        $this->assertSame('summary', $plan['mode']);
+        $this->assertSame([3, 1, 9000], array_values(array_intersect_key($plan['figures'], array_flip(['records', 'rows', 'net']))));
+        $this->assertContains(2024, $response->viewData('years'));
+        $plan = $this->get(route('summary.export', $parameters + ['mode' => 'details']))->viewData('plan');
+        $this->assertSame([3, 3, 9000], array_values(array_intersect_key($plan['figures'], array_flip(['records', 'rows', 'net']))));
+    }
+
+    public function test_history_is_paginated_by_owner_and_sorted_most_recent_first(): void
+    {
+        for ($i = 1; $i <= 7; $i++) {
+            ExcelExport::forceCreate(['owner_id' => $this->alice->id, 'target_year' => 2024, 'mode' => 'summary',
+                'row_count' => $i, 'exported_at' => "2026-01-0$i 09:00:00"]);
+        }
+        ExcelExport::forceCreate(['owner_id' => $this->bob->id, 'target_year' => 2012, 'mode' => 'details',
+            'row_count' => 99, 'exported_at' => '2026-04-03 09:00:00']);
+
+        $page = $this->actingAs($this->alice)
+            ->get(route('summary.export', ['year' => 2024, 'mode' => 'details']))->assertOk();
+        $history = $page->viewData('history');
+        $this->assertSame([7, 6, 5, 4, 3], $history->pluck('row_count')->all());
+        $this->assertSame(7, $history->total());
+        $this->assertStringContainsString('year=2024&mode=details&history_page=2#excel-history', $history->nextPageUrl());
+        $this->assertNotContains(2012, $page->viewData('years'), '他の所有者の年度を出力履歴から提示しない');
+    }
+
+    public function test_json_download_errors_preserve_the_confirmation_and_fingerprint_guards(): void
+    {
+        $this->createExpense(['paid_amount' => 5000]);
+        $this->actingAs($this->alice);
+        $url = route('summary.export.download');
+        $input = ['year' => '2026', 'mode' => 'summary', 'fingerprint' => 'stale'];
+        $this->postJson($url, $input)->assertUnprocessable()->assertJsonStructure(['message']);
+        $this->postJson($url, $input + ['confirm' => '1'])->assertConflict()
+            ->assertJsonPath('message', 'プレビュー後に記録または補填が変更されました。内容を確認し直してください。');
         $this->assertSame(0, ExcelExport::count());
     }
 

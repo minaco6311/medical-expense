@@ -9,11 +9,14 @@ use App\Services\Exports\ExcelExportException;
 use App\Services\Exports\MedicalTaxExportPlanner;
 use App\Services\Exports\MedicalTaxWorkbook;
 use App\Services\Expenses\ExpenseRecorder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Throwable;
 
 /** 医療費控除の明細書（原本準拠 Excel）の事前確認とダウンロード。 */
 final class MedicalTaxExportController
@@ -29,7 +32,11 @@ final class MedicalTaxExportController
     public function show(Request $request): View
     {
         $owner = $request->user();
-        $plan = $this->planner->plan($owner, $this->year($request->query('year')), $this->mode($request->query('mode')));
+        $year = CalendarYear::selected($request->query('year'));
+        $mode = $this->mode($request->query('mode'));
+        $plan = $this->planner->plan($owner, $year, $mode);
+        $history = ExcelExport::query()->where('owner_id', $owner->getKey());
+        $recentYears = range((int) now()->year, max(CalendarYear::FIRST_SUPPORTED_YEAR, (int) now()->year - 5));
 
         $templateError = null;
         try {
@@ -41,19 +48,23 @@ final class MedicalTaxExportController
         return view('summary.export', [
             'plan' => $plan,
             'modes' => MedicalTaxExportPlanner::MODES,
+            'years' => CalendarYear::options($owner, $year, array_merge(
+                $recentYears, (clone $history)->distinct()->pluck('target_year')->all(),
+            )),
             'templateError' => $templateError,
-            'history' => ExcelExport::query()->where('owner_id', $owner->getKey())->orderByDesc('exported_at')->orderByDesc('id')->limit(5)->get(),
+            'history' => $history->orderByDesc('exported_at')->orderByDesc('id')
+                ->paginate(5, pageName: 'history_page')->appends(['year' => $year, 'mode' => $mode])->fragment('excel-history'),
         ]);
     }
 
-    public function download(Request $request): Response|RedirectResponse
+    public function download(Request $request): Response|RedirectResponse|JsonResponse
     {
         $owner = $request->user();
-        $year = $this->year($request->input('year'));
+        $year = CalendarYear::selected($request->input('year'));
         $mode = $this->mode($request->input('mode'));
-        $back = fn (string $message): RedirectResponse => redirect()
-            ->route('summary.export', ['year' => $year, 'mode' => $mode])
-            ->withErrors(['export' => $message]);
+        $back = fn (string $message, int $status = 422): RedirectResponse|JsonResponse => $request->expectsJson()
+            ? response()->json(['message' => $message], $status)
+            : redirect()->route('summary.export', ['year' => $year, 'mode' => $mode])->withErrors(['export' => $message]);
 
         if ($request->input('confirm') !== '1') {
             return $back('確定済みの記録だけを出力することを確認してください。');
@@ -85,8 +96,14 @@ final class MedicalTaxExportController
 
                 return $bytes;
             });
+        } catch (ExcelExportChanged $e) {
+            return $back($e->getMessage(), 409);
         } catch (ExcelExportException $e) {
             return $back($e->getMessage());
+        } catch (Throwable) {
+            Log::warning('Excel export failed.');
+
+            return $back('Excelファイルを作成できませんでした。時間をおいて、もう一度お試しください。', 500);
         }
 
         return response($bytes, 200, [
@@ -95,14 +112,6 @@ final class MedicalTaxExportController
             'Cache-Control' => 'no-store, private',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    private function year(mixed $value): int
-    {
-        return is_string($value) && ctype_digit($value)
-            && (int) $value >= CalendarYear::FIRST_SUPPORTED_YEAR && (int) $value <= CalendarYear::LAST_SUPPORTED_YEAR
-            ? (int) $value
-            : (int) now()->year;
     }
 
     private function mode(mixed $value): string

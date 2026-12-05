@@ -1,5 +1,9 @@
-<x-layout title="集計">
-    <h1>{{ $year }}年の集計</h1>
+<x-layout title="集計" :report-year="$year">
+    <div class="excel-entry">
+        <h1>{{ $year }}年の集計</h1>
+        <x-excel-link :year="$year">Excelに出力する</x-excel-link>
+    </div>
+    <p>Excelには、{{ $year }}年の確定済みで控除対象の記録全体を出力します。絞り込みはこの画面の集計に適用します。</p>
 
     @php($f = $summary['filters'])
     <form method="GET" action="{{ route('summary.index') }}" role="search">
@@ -77,12 +81,11 @@
 
     @include('summary._chart')
 
-    <section aria-labelledby="export-heading">
-        <h2 id="export-heading">Excel出力（医療費控除の明細書）</h2>
-        <p>
-            <a href="{{ route('summary.export', ['year' => $year, 'mode' => 'summary']) }}">まとめで出力する（確認画面へ）</a>
-            ／
-            <a href="{{ route('summary.export', ['year' => $year, 'mode' => 'details']) }}">明細で出力する（確認画面へ）</a>
-        </p>
+    <section class="app-panel excel-entry" aria-labelledby="export-heading">
+        <div>
+            <h2 id="export-heading">確定申告の準備</h2>
+            <p>{{ $year }}年の確定済みで控除対象の記録全体を出力します。</p>
+        </div>
+        <x-excel-link :year="$year">Excelに出力する</x-excel-link>
     </section>
 </x-layout>

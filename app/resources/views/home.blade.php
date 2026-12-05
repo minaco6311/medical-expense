@@ -1,4 +1,4 @@
-<x-layout title="ホーム">
+<x-layout title="ホーム" :report-year="$year">
     <h1>ホーム</h1>
     <ul class="card-grid" aria-label="すばやく記録する">
         <li><a class="action-card" href="{{ route('drafts.index') }}"><strong>領収書を撮影・取り込む</strong></a></li>
@@ -16,6 +16,14 @@
         </label>
         <button type="submit">表示</button>
     </form>
+
+    <section class="app-panel excel-entry" aria-labelledby="tax-preparation">
+        <div>
+            <h2 id="tax-preparation">確定申告の準備</h2>
+            <p>登録した医療費を国税庁指定のExcel形式にまとめます。</p>
+        </div>
+        <x-excel-link :year="$year">{{ $year }}年の医療費をExcelに出力する</x-excel-link>
+    </section>
 
     <h2>{{ $year }}年の差引対象医療費</h2>
     @include('summary._warnings')

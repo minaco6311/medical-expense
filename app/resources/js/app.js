@@ -1,8 +1,10 @@
 import './receipt-ocr.js';
 import './pwa.js';
+import './excel-export.js';
 import '../css/theme.css';
 import '../css/summary.css';
 import '../css/families.css';
+import '../css/excel.css';
 
 document.documentElement.dataset.appReady = 'true';
 

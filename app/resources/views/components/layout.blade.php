@@ -1,7 +1,8 @@
-@props(['title' => null])
+@props(['title' => null, 'reportYear' => null])
 @php
     $inList = request()->routeIs('expenses.*') && ! request()->routeIs('expenses.create', 'expenses.trash');
     $inCreate = request()->routeIs('new', 'expenses.create', 'drafts.*');
+    $inExcel = request()->routeIs('summary.export', 'summary.export.download');
     $inSettings = request()->routeIs('settings', 'family-members.*', 'medical-providers.*', 'years.*', 'backup.*', 'compensations.*', 'expenses.trash');
 @endphp
 <!doctype html>
@@ -36,10 +37,11 @@
     @auth
         <nav class="app-nav" aria-label="メインメニュー">
             <ul>
-                <li><a href="{{ route('home') }}" @if (request()->routeIs('home')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⌂</span>ホーム</a></li>
+                <li><a href="{{ route('home', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('home')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⌂</span>ホーム</a></li>
                 <li><a href="{{ route('expenses.index') }}" @if ($inList) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">☰</span>一覧</a></li>
                 <li class="nav-create-wrap"><a class="nav-create" href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">＋</span>登録</a></li>
-                <li><a href="{{ route('summary.index') }}" @if (request()->routeIs('summary.*')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">▥</span>集計</a></li>
+                <li><a href="{{ route('summary.index', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('summary.index')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">▥</span>集計</a></li>
+                <li><a class="nav-excel" href="{{ route('summary.export', $reportYear ? ['year' => $reportYear] : []) }}" @if ($inExcel) aria-current="page" @endif><x-excel-icon />Excel出力</a></li>
                 <li><a href="{{ route('settings') }}" @if ($inSettings) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⚙</span>設定</a></li>
             </ul>
         </nav>

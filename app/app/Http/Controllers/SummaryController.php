@@ -19,7 +19,7 @@ final class SummaryController
     public function home(Request $request): View
     {
         $owner = $request->user();
-        $year = $this->year($request);
+        $year = CalendarYear::selected($request->query('year'));
 
         $data = $this->summary->summarize($owner, $year);
         $recent = MedicalExpense::query()->ownedBy($owner)->with(['familyMember', 'medicalProvider'])
@@ -31,7 +31,7 @@ final class SummaryController
 
         return view('home', [
             'year' => $year,
-            'years' => $this->years($owner, $year),
+            'years' => CalendarYear::options($owner, $year),
             'summary' => $data,
             'unconfirmed' => $this->summary->unconfirmed($owner, $year),
             'recent' => $recent,
@@ -41,43 +41,14 @@ final class SummaryController
     public function index(Request $request): View
     {
         $owner = $request->user();
-        $year = $this->year($request);
+        $year = CalendarYear::selected($request->query('year'));
 
         return view('summary.index', [
             'year' => $year,
-            'years' => $this->years($owner, $year),
+            'years' => CalendarYear::options($owner, $year),
             'summary' => $this->summary->summarize($owner, $year, $request->query()),
             'members' => FamilyMember::query()->ownedBy($owner)->orderBy('id')->get(),
             'providers' => MedicalProvider::query()->ownedBy($owner)->orderBy('id')->get(),
         ]);
-    }
-
-    private function year(Request $request): int
-    {
-        $year = $request->query('year');
-
-        return is_string($year) && ctype_digit($year)
-            && (int) $year >= CalendarYear::FIRST_SUPPORTED_YEAR && (int) $year <= CalendarYear::LAST_SUPPORTED_YEAR
-            ? (int) $year
-            : (int) now()->year;
-    }
-
-    /** @return list<int> 選択肢: 登録済みの年度・記録のある年・選択中の年・今年（新しい順） */
-    private function years(User $owner, int $selected): array
-    {
-        $years = CalendarYear::query()->ownedBy($owner)->pluck('year')->all();
-        $years[] = $selected;
-        $years[] = (int) now()->year;
-        $years = array_merge(
-            $years,
-            $owner->compensations()->distinct()->pluck('target_year')->all(),
-            MedicalExpense::query()->ownedBy($owner)->whereNotNull('paid_on')
-                ->selectRaw('SUBSTR(paid_on, 1, 4) as paid_year')->distinct()->pluck('paid_year')
-                ->map(fn ($paidYear): int => (int) $paidYear)->all(),
-        );
-        $years = array_unique($years);
-        rsort($years);
-
-        return array_values($years);
     }
 }

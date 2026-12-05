@@ -37,9 +37,11 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 ## Excel出力
 
-集計から「Excel出力」を開き、対象年と出力方式を選びます。「まとめ」は家族と支払先の組み合わせごと、「明細」は対象となる確定済みの記録ごとに行を作ります。
+ナビゲーションの「Excel出力」、ホームの「確定申告の準備」、集計画面の上下にある「Excelに出力する」から開けます。ホームと集計からは選択中の年を引き継ぎます。申告用のExcelには対象年の確定済みで控除対象の記録全体が入り、集計画面で設定した絞り込みはその画面に適用します。
 
-出力前に件数、控除対象額、適用補填額、差引と警告を確認してください。名称が長い場合は家族・医療機関の「Excel用名称」を設定できます。明細が995件を超える場合は、まとめでの出力を検討してください。未配賦の補填がある場合は給付の画面で配賦を見直します。
+対象年と出力方式を選びます。「まとめ」は家族と支払先の組み合わせごと、「明細」は対象となる確定済みの記録ごとに行を作ります。出力行数、対象医療費、補填額、差引額と警告を読み、確認欄にチェックしてダウンロードします。年度や方式を選び直した場合は、更新された内容を再度確認してください。新しい出力履歴は表の先頭に表示されます。
+
+名称が長い場合は家族・医療機関の「Excel用名称」を設定できます。明細が995行を超える場合はまとめ方式を選べます。未配賦の補填がある場合は給付の画面で配賦を見直してください。
 
 原本Ver.3.1を読み取り専用で使い、入力済みのファイルを別名でダウンロードします。申告時は利用する年度のフォームと確定申告書等作成コーナーでの読み込みをChromeで確認してください。
 
@@ -84,6 +86,7 @@ docker compose -p medical-expense-acceptance exec -T php php artisan migrate --f
 docker compose -p medical-expense-acceptance exec -T php vendor/bin/phpunit
 docker compose -p medical-expense-acceptance exec -T php php tests/mysql/compensation-concurrency.php
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/family-preview.mjs
+docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/excel-preview.mjs
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/pwa.mjs
 ```
@@ -99,6 +102,8 @@ rm "$sample"
 ```
 
 受入用のComposeだけを停止するには `docker compose -p medical-expense-acceptance stop` を実行します。
+
+出力履歴を作るPlaywrightテストは、利用用プロジェクト `medical-expense-local` では実行せず、上記の隔離環境を使います。
 
 ## ブラウザ確認用の合成データ
 
