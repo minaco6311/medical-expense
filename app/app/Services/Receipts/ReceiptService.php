@@ -2,9 +2,11 @@
 
 namespace App\Services\Receipts;
 
+use App\Enums\DraftState;
 use App\Models\MedicalExpense;
 use App\Models\Receipt;
 use App\Models\ReceiptDeletion;
+use App\Models\ReceiptDraft;
 use App\Models\User;
 use App\Services\Expenses\ExpenseRecorder;
 use Illuminate\Http\UploadedFile;
@@ -12,7 +14,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * 領収書画像の登録・差替え。Controller から分離してあり、工程 7（一括下書き・OCR）からも同じ入口で使う。
+ * 領収書画像の登録・差替え・取り外し。Controller から分離してあり、工程 7（一括下書き・OCR）からも同じ入口で使う。
  *
  * 順序（DB とストレージを矛盾させない）:
  *  1. 画像を検証・再エンコードし、新しいファイルを private ディスクに書く（DB はまだ変更しない）。
@@ -104,6 +106,46 @@ final class ReceiptService
         $this->purger->purgeAfterCommit($owner->getKey(), $oldKeys);
 
         return $receipt;
+    }
+
+    /** @param list<string> $confirmed */
+    public function detach(User $owner, MedicalExpense $expense, string $expectedUuid, array $confirmed = []): void
+    {
+        $keys = $this->recorder->withLockedExpense($owner, $expense, '変更', $confirmed,
+            function (MedicalExpense $locked) use ($owner, $expectedUuid): array {
+                $receipt = $this->find($owner, $locked);
+                if ($receipt === null) {
+                    return [];
+                }
+                if ($receipt->uuid !== $expectedUuid) {
+                    throw new ReceiptStorageFailure('表示していた画像は差し替えられています。現在の画像を確認してください。');
+                }
+
+                $draft = ReceiptDraft::query()->ownedBy($owner)->where('medical_expense_id', $locked->id)->lockForUpdate()->first();
+                if ($draft !== null) {
+                    $keepCandidates = $draft->state === DraftState::Completed && $draft->receipt_uuid === $receipt->uuid;
+                    $draft->forceFill([
+                        'state' => $keepCandidates ? DraftState::Completed : DraftState::Failed,
+                        'receipt_uuid' => null,
+                        'candidates' => $keepCandidates ? $draft->candidates : null,
+                        'failure_code' => $keepCandidates ? null : 'no_image',
+                        'claim_token' => null,
+                        'processing_started_at' => null,
+                        'processed_at' => $keepCandidates ? $draft->processed_at : null,
+                    ])->save();
+                }
+
+                $keys = [$receipt->storage_key, $receipt->preview_key];
+                foreach ($keys as $key) {
+                    ReceiptDeletion::schedule($owner->getKey(), $key);
+                }
+                $receipt->delete();
+
+                return $keys;
+            },
+        );
+
+        $this->purger->purgeAfterCommit($owner->getKey(), $keys);
     }
 
     /** 所有者の記録の画像（なければ null）。他人の記録の画像は取得できない。 */

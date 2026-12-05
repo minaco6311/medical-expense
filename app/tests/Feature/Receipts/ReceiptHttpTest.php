@@ -45,6 +45,46 @@ class ReceiptHttpTest extends ReceiptTestCase
         $this->assertCount(2, $this->files());
     }
 
+    public function test_deleting_an_image_keeps_the_expense_and_removes_both_files(): void
+    {
+        $receipt = $this->attached();
+        $expense = $this->alice->medicalExpenses()->findOrFail($receipt->medical_expense_id);
+        $payload = ['receipt_uuid' => $receipt->uuid, 'confirm_image_delete' => '1'];
+        $url = route('expenses.receipt.destroy', $expense);
+
+        $this->actingAs($this->bob)->delete($url, $payload)->assertNotFound();
+        $this->actingAs($this->alice)->get(route('expenses.show', $expense))->assertSee('画像を削除');
+        $this->delete($url, ['receipt_uuid' => $receipt->uuid])->assertSessionHasErrors('confirm_image_delete');
+        $this->assertTrue($this->disk()->exists($receipt->storage_key));
+
+        $this->delete($url, $payload)->assertRedirect(route('expenses.show', $expense));
+        $this->assertSame($expense->getRawOriginal(), $expense->refresh()->getRawOriginal());
+        $this->assertFalse($this->disk()->exists($receipt->storage_key));
+        $this->assertFalse($this->disk()->exists($receipt->preview_key));
+        $this->get(route('expenses.receipt.show', $expense))->assertNotFound();
+        $this->get(route('expenses.receipt.preview', $expense))->assertNotFound();
+        $this->delete($url, $payload)->assertRedirect(route('expenses.show', $expense));
+    }
+
+    public function test_deleting_a_replaced_image_is_rejected_and_a_filed_year_requires_confirmation(): void
+    {
+        $old = $this->attached();
+        $expense = $this->alice->medicalExpenses()->findOrFail($old->medical_expense_id);
+        $new = $this->service()->attach($this->alice, $expense, $this->processed());
+        $url = route('expenses.receipt.destroy', $expense);
+        $this->actingAs($this->alice)->delete($url, ['receipt_uuid' => $old->uuid, 'confirm_image_delete' => '1'])
+            ->assertSessionHasErrors('receipt_delete');
+        $this->assertTrue($this->disk()->exists($new->storage_key));
+
+        $this->registerYear(2026, filed: true);
+        $payload = ['receipt_uuid' => $new->uuid, 'confirm_image_delete' => '1'];
+        $this->delete($url, $payload)->assertSessionHas('receipt_delete_filed_year');
+        $this->assertTrue($this->disk()->exists($new->storage_key));
+        $this->delete($url, $payload + ['confirm' => ['filed_year' => '1']])
+            ->assertRedirect(route('expenses.show', $expense));
+        $this->assertFalse($this->disk()->exists($new->storage_key));
+    }
+
     public function test_stored_file_is_reencoded_oriented_and_has_no_metadata(): void
     {
         $expense = $this->createExpense();

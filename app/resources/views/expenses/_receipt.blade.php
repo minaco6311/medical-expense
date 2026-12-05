@@ -19,6 +19,7 @@
         </p>
         <p><a href="{{ route('expenses.receipt.show', $expense) }}" target="_blank" rel="noopener noreferrer">原寸で開く</a>
             （{{ $receipt->width }}×{{ $receipt->height }}ピクセル、{{ number_format($receipt->size / 1024) }} KiB）</p>
+        @include('expenses._receipt-delete')
     @else
         <p>領収書の画像はまだ登録されていません。</p>
     @endif

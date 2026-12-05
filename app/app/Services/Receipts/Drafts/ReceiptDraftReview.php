@@ -37,7 +37,7 @@ final class ReceiptDraftReview
     public function suggestions(User $owner, ReceiptDraft $draft, MedicalExpense $expense): array
     {
         $expense->loadMissing('receipt');
-        $raw = $expense->receipt && $draft->receipt_uuid === $expense->receipt->uuid ? ($draft->candidates ?? []) : [];
+        $raw = $draft->candidatesFor($expense->receipt);
         $candidates = [
             'provider' => array_values($raw['provider'] ?? []),
             'patient' => array_values($raw['patient'] ?? []),

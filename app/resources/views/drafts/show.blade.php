@@ -39,28 +39,33 @@
                     <img src="{{ route('expenses.receipt.preview', $expense) }}" alt="領収書のプレビュー">
                     <span>画像を拡大して開く</span>
                 </a>
+            @else
+                <p>領収書の画像はありません。</p>
             @endif
 
             @if ($unconfirmed)
                 <div class="receipt-image-actions">
-                    @if ($draft->state !== \App\Enums\DraftState::Processing)
+                    @if ($receipt && $draft->state !== \App\Enums\DraftState::Processing)
                         <form method="POST" action="{{ route('drafts.retry', $draft) }}" data-ocr-action>
                             @csrf
                             <button class="button-secondary" type="submit">読み取り直し</button>
                         </form>
                     @endif
                     <details @if ($errors->has('receipt') || session('replace_confirmations')) open @endif>
-                        <summary>画像の差し替え</summary>
+                        <summary>{{ $receipt ? '画像の差し替え' : '画像を追加' }}</summary>
                         <form method="POST" action="{{ route('drafts.replace', $draft) }}" enctype="multipart/form-data" data-ocr-action>
                             @csrf
                             <label for="receipt">新しい画像</label>
                             <input id="receipt" name="receipt" type="file" accept="image/jpeg,image/png,image/webp" required>
                             <small>JPEG・PNG・WebP（{{ $maxBytes }}まで）</small>
                             @include('expenses._confirmations', ['messages' => session('replace_confirmations', [])])
-                            <button type="submit">差し替えて読み取る</button>
+                            <button type="submit">{{ $receipt ? '差し替えて読み取る' : '追加して読み取る' }}</button>
                         </form>
                     </details>
                 </div>
+            @endif
+            @if ($receipt)
+                @include('expenses._receipt-delete', ['fromDraft' => true])
             @endif
             <p role="status" data-ocr-progress hidden>読み取り中です。しばらくお待ちください。</p>
         </aside>
@@ -71,6 +76,8 @@
                 @if ($draft->state === \App\Enums\DraftState::Completed)
                     @if ($draft->receipt_uuid !== $receipt?->uuid)
                         <p role="status">画像が変更されました。最新の画像を読み取り直してください。</p>
+                    @elseif (! $receipt)
+                        <p>画像の削除前に読み取った候補です。内容を確認してから登録してください。</p>
                     @else
                         <p>抽出できた項目 {{ count(array_filter($candidateDetails)) }}/{{ count($candidateDetails) }}。画像と見比べて確認してください。</p>
                     @endif
@@ -256,7 +263,9 @@
                         <p>
                             <label>
                                 <input type="checkbox" name="reviewed" value="1">
-                                領収書の画像と見比べて、上の内容を確認しました（チェックしないと確定できません）
+                                {{ $receipt
+                                    ? '領収書の画像と見比べて、上の内容を確認しました（チェックしないと確定できません）'
+                                    : '日付や支払額など、上の内容を確認しました（チェックしないと確定できません）' }}
                             </label>
                         </p>
 

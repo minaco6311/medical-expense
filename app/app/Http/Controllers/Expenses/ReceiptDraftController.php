@@ -44,7 +44,7 @@ final class ReceiptDraftController
             'batchMax' => $this->drafts->batchMax(),
             'maxBytes' => $this->processor->maxBytesLabel(),
             'unconfirmedCount' => (clone $base)->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))->count(),
-            'drafts' => (clone $base)->with('medicalExpense')
+            'drafts' => (clone $base)->with('medicalExpense.receipt')
                 ->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))
                 ->orderByDesc('id')->paginate(25),
         ]);
@@ -175,7 +175,9 @@ final class ReceiptDraftController
 
         $final = $request->input('action') === 'confirm';
         if ($final && ! $request->boolean('reviewed')) {
-            return $this->backWithInput($request, $model)->withErrors(['reviewed' => '画像と見比べて内容を確認したことにチェックしてください（確認するまで確定しません）。']);
+            return $this->backWithInput($request, $model)->withErrors(['reviewed' => $model->medicalExpense->receipt
+                ? '画像と見比べて内容を確認したことにチェックしてください（確認するまで確定しません）。'
+                : '記録の内容を確認したことにチェックしてください（確認するまで確定しません）。']);
         }
 
         try {

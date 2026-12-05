@@ -160,3 +160,14 @@
     .receipt-preview { flex-direction: column; align-items: flex-start; }
     .receipt-preview img { width: 100%; height: clamp(9rem, 22vw, 17rem); }
 }
+
+.receipt-delete { margin-block: .7rem; }
+.receipt-review .receipt-delete-trigger, .receipt-delete-trigger {
+    color: var(--danger);
+    background: var(--surface);
+    border-color: var(--danger);
+    font-weight: 650;
+}
+.receipt-delete-trigger::-webkit-details-marker { display: none; }
+.receipt-delete form { margin-top: .45rem; padding: .7rem; border-radius: .65rem; background: var(--danger-bg); }
+.receipt-delete-submit { background: var(--danger); color: var(--surface); }

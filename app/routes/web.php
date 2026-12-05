@@ -86,6 +86,7 @@ Route::middleware(['auth', EnsureAccountStillAllowed::class])->group(function ()
             Route::get('/', 'show')->name('show');
             Route::get('/preview', 'preview')->name('preview');
             Route::post('/', 'store')->name('store');
+            Route::delete('/', 'destroy')->name('destroy');
         });
 
     // 領収書の撮影・一括取り込みと OCR 下書きの確認。{draft} は所有者に限定して取得する（他人の ID は 404）。

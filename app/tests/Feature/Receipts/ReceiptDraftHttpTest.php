@@ -199,6 +199,32 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->assertTrue($draft->candidates['amount_requires_review']);
     }
 
+    public function test_review_remains_usable_after_the_receipt_image_is_deleted(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+        $expense = $this->expenseOf($draft);
+        $receipt = $expense->receipt;
+        $show = route('drafts.show', $draft);
+
+        $this->actingAs($this->alice)->get($show)->assertSee('画像を削除');
+        $this->delete(route('expenses.receipt.destroy', $expense), [
+            'receipt_uuid' => $receipt->uuid, 'confirm_image_delete' => '1', 'from_draft' => '1',
+        ])->assertRedirect($show);
+        $this->assertNull($expense->refresh()->receipt);
+        $this->assertTrue($expense->isDraft());
+        $this->assertNull($draft->refresh()->receipt_uuid);
+        $this->assertSame([3600], $draft->candidates['amount']);
+
+        $this->post(route('drafts.retry', $draft))->assertRedirect($show);
+        $this->get($show)->assertSee('画像の削除前に読み取った候補')->assertSee('3,600円')
+            ->assertSee('画像を追加')->assertDontSee('画像を拡大して開く');
+        $this->get(route('drafts.index'))->assertSee('画像なし')->assertDontSee('画像を開く');
+        $this->confirm($draft, ['reviewed' => '0'])->assertSessionHasErrors('reviewed');
+        $this->confirm($draft)->assertRedirect(route('drafts.index'));
+        $this->assertFalse($expense->refresh()->isDraft());
+    }
+
     public function test_failed_ocr_shows_the_reason_and_allows_manual_entry_and_confirmation(): void
     {
         $this->fakeOcr('exit 3');

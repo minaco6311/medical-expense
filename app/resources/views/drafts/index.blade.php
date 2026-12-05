@@ -79,7 +79,11 @@
                 @if ($draft->failureMessage())
                     （{{ $draft->failureMessage() }}）
                 @endif
-                <a href="{{ route('expenses.receipt.show', $draft->medical_expense_id) }}" target="_blank" rel="noopener noreferrer">画像を開く</a>
+                @if ($draft->medicalExpense->receipt)
+                    <a href="{{ route('expenses.receipt.show', $draft->medical_expense_id) }}" target="_blank" rel="noopener noreferrer">画像を開く</a>
+                @else
+                    <small>画像なし</small>
+                @endif
             </li>
             @if ($loop->last)
                 </ul>

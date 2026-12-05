@@ -273,7 +273,9 @@ final class ReceiptDraftService
 
             $receipt = Receipt::query()->where('owner_id', $owner->getKey())->where('medical_expense_id', $expense->getKey())->first();
             if ($receipt === null) {
-                $this->fail($fresh, 'no_image');
+                if ($fresh->state !== DraftState::Completed || $fresh->receipt_uuid !== null) {
+                    $this->fail($fresh, 'no_image');
+                }
 
                 return null;
             }

@@ -61,6 +61,13 @@ class ReceiptDraft extends Model implements Ownable
         return $this->medicalExpense?->isDraft() ?? false;
     }
 
+    /** 削除済みの画像から保持した候補は、別の画像を追加するまで使える。 */
+    public function candidatesFor(?Receipt $receipt): array
+    {
+        return $this->state === DraftState::Completed && $this->receipt_uuid === $receipt?->uuid
+            ? ($this->candidates ?? []) : [];
+    }
+
     public function failureMessage(): ?string
     {
         return match ($this->failure_code) {

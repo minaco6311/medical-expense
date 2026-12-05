@@ -23,9 +23,8 @@ final class MedicalProviderController extends MasterRecordController
 
         $draft = $this->receiptDraft($request);
         $record = $this->newRecord();
-        if ($draft->medicalExpense->receipt && $draft->receipt_uuid === $draft->medicalExpense->receipt->uuid) {
-            $record->name = mb_substr((string) ($draft->candidates['provider'][0] ?? ''), 0, 100);
-        }
+        $candidates = $draft->candidatesFor($draft->medicalExpense->receipt);
+        $record->name = mb_substr((string) ($candidates['provider'][0] ?? ''), 0, 100);
 
         return view('masters.form', $this->viewData(['record' => $record, 'receiptDraft' => $draft]));
     }
