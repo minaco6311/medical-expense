@@ -52,6 +52,7 @@ Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、PHPUnit 12
 ```sh
 docker compose config --quiet
 docker compose exec -T php vendor/bin/phpunit
+docker compose exec -T php php tests/mysql/compensation-concurrency.php
 ```
 
 Playwrightは開発用の合成アカウントを使います。合成データを投入した専用環境で実行します。

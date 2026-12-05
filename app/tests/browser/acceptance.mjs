@@ -47,13 +47,14 @@ async function masterRecords(page, suffix) {
     return { family, familyId, query, provider };
 }
 
-async function checkOtherAccount(page, masters, receiptUrl) {
+async function checkOtherAccount(page, masters, receiptUrl, allocationUrl) {
     await page.getByRole('button', { name: 'ログアウト' }).click();
     await login(page, 'B');
     const response = await page.request.get(`/family-members/candidates?q=${masters.query}`);
     assert.equal(response.status(), 200);
     assert.deepEqual((await response.json()).data, []);
     assert.equal((await page.request.get(receiptUrl)).status(), 404);
+    assert.equal((await page.request.get(allocationUrl)).status(), 404);
 }
 
 async function expenseRecords(page, masters, suffix) {
@@ -104,7 +105,29 @@ async function expenseRecords(page, masters, suffix) {
     await page.getByRole('status').filter({ hasText: '復元しました' }).waitFor();
     assert.equal(await page.goto(detailUrl).then(response => response.status()), 200);
     assert.equal((await page.request.get(receiptUrl)).status(), 200);
-    return receiptUrl;
+    return { receiptUrl, expenseId: new URL(detailUrl).pathname.split('/').at(-1) };
+}
+
+async function compensationWorkflow(page, expenseId, suffix) {
+    await page.goto('/compensations/create?year=2024');
+    await page.getByLabel('金額（円）', { exact: true }).fill('5000');
+    await page.getByLabel('備考').fill(`合成給付 ${suffix}`);
+    await page.getByRole('button', { name: '登録する', exact: true }).click();
+    await page.waitForURL('**/compensations/*/allocations');
+    const allocationUrl = page.url();
+    await page.locator(`input[data-expense-id="${expenseId}"]`).fill('5000');
+    await page.getByRole('button', { name: '配賦を保存', exact: true }).click();
+    await page.getByRole('status').filter({ hasText: '配賦を更新しました' }).waitFor();
+
+    const report = page.getByRole('region', { name: '記録ごとの配賦と適用額' });
+    const row = report.getByRole('row').filter({ has: page.getByRole('link', { name: `#${expenseId}`, exact: true }) });
+    const cells = row.getByRole('cell');
+    assert.equal(await cells.nth(5).textContent(), '5,000円');
+    assert.equal(await cells.nth(6).textContent(), '1,350円');
+    assert.equal(await cells.nth(7).textContent(), '3,650円');
+    assert.equal(await cells.nth(8).textContent(), '0円');
+
+    return allocationUrl;
 }
 
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
@@ -123,10 +146,11 @@ try {
             await login(page, 'A');
             const suffix = `${Date.now()}${viewport.width}`;
             const masters = await masterRecords(page, suffix);
-            const receiptUrl = await expenseRecords(page, masters, suffix);
-            await checkOtherAccount(page, masters, receiptUrl);
+            const { receiptUrl, expenseId } = await expenseRecords(page, masters, suffix);
+            const allocationUrl = await compensationWorkflow(page, expenseId, suffix);
+            await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px マスタ・医療費の管理、画像の登録・原寸表示、ゴミ箱復元、所有者分離`);
+            console.log(`PASS ${viewport.width}px マスタ・医療費・画像・ゴミ箱・補填の操作と所有者分離`);
         } finally {
             await context.close();
         }

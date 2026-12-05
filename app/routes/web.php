@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\DemoLoginController;
 use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Compensations\CompensationController;
 use App\Http\Controllers\Expenses\CalendarYearController;
 use App\Http\Controllers\Expenses\MedicalExpenseController;
 use App\Http\Controllers\Expenses\ReceiptController;
@@ -66,6 +67,18 @@ Route::middleware('auth')->group(function (): void {
             Route::get('/preview', 'preview')->name('preview');
             Route::post('/', 'store')->name('store');
         });
+
+    // 補填（給付）と配賦。{compensation} はコントローラで所有者に限定して取得する（他人の ID は 404）。
+    Route::prefix('compensations')->name('compensations.')->controller(CompensationController::class)->group(function (): void {
+        Route::get('/', 'index')->name('index');
+        Route::get('/create', 'create')->name('create');
+        Route::post('/', 'store')->name('store');
+        Route::get('/{compensation}/edit', 'edit')->whereNumber('compensation')->name('edit');
+        Route::put('/{compensation}', 'update')->whereNumber('compensation')->name('update');
+        Route::delete('/{compensation}', 'destroy')->whereNumber('compensation')->name('destroy');
+        Route::get('/{compensation}/allocations', 'allocations')->whereNumber('compensation')->name('allocations.edit');
+        Route::put('/{compensation}/allocations', 'allocate')->whereNumber('compensation')->name('allocations.update');
+    });
 
     // 年度の登録と申告済みの設定（年単位の操作）。{year} は西暦。
     Route::prefix('years')->name('years.')->controller(CalendarYearController::class)->group(function (): void {

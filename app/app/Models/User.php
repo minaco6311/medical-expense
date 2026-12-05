@@ -51,6 +51,12 @@ class User extends Authenticatable
         return $this->hasMany(MedicalProvider::class, 'owner_id');
     }
 
+    /** @return HasMany<Compensation, $this> */
+    public function compensations(): HasMany
+    {
+        return $this->hasMany(Compensation::class, 'owner_id');
+    }
+
     /** @return HasMany<MedicalExpense, $this> */
     public function medicalExpenses(): HasMany
     {

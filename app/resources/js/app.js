@@ -1,5 +1,23 @@
 document.documentElement.dataset.appReady = 'true';
 
+document.querySelectorAll('[data-allocations-form]').forEach((form) => {
+    form.addEventListener('submit', () => {
+        const amounts = {};
+        const inputs = form.querySelectorAll('[data-expense-id]');
+        inputs.forEach((input) => {
+            if (input.value !== '' && Number(input.value) !== 0) {
+                amounts[input.dataset.expenseId] = input.value;
+            }
+            input.disabled = true;
+        });
+        const payload = document.createElement('input');
+        payload.type = 'hidden';
+        payload.name = 'allocations_json';
+        payload.value = JSON.stringify(amounts);
+        form.append(payload);
+    });
+});
+
 const debounce = (fn, wait = 250) => {
     let timer;
     return (...args) => {
