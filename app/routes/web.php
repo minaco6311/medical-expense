@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\GoogleLoginController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Compensations\CompensationController;
+use App\Http\Controllers\Exports\MedicalTaxExportController;
 use App\Http\Controllers\Expenses\CalendarYearController;
 use App\Http\Controllers\Expenses\MedicalExpenseController;
 use App\Http\Controllers\Expenses\ReceiptController;
@@ -29,7 +30,9 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::get('/', [SummaryController::class, 'home'])->name('home');
     Route::get('/summary', [SummaryController::class, 'index'])->name('summary.index');
-    Route::post('/logout', LogoutController::class)->name('logout');
+    Route::get('/summary/export', [MedicalTaxExportController::class, 'show'])->name('summary.export');
+    Route::post('/summary/export', [MedicalTaxExportController::class, 'download'])->name('summary.export.download');
+    Route::post('/logout',LogoutController::class)->name('logout');
 
     // 家族・医療機関マスタ。{record} はコントローラで所有者に限定して取得する（他人の ID は 404）。
     foreach ([

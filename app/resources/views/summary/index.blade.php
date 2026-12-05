@@ -72,4 +72,13 @@
     <p>{{ $summary['category_overlap_note'] }}</p>
 
     @include('summary._chart')
+
+    <section aria-labelledby="export-heading">
+        <h2 id="export-heading">Excel出力（医療費控除の明細書）</h2>
+        <p>
+            <a href="{{ route('summary.export', ['year' => $year, 'mode' => 'summary']) }}">まとめで出力する（確認画面へ）</a>
+            ／
+            <a href="{{ route('summary.export', ['year' => $year, 'mode' => 'details']) }}">明細で出力する（確認画面へ）</a>
+        </p>
+    </section>
 </x-layout>

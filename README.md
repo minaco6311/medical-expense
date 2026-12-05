@@ -31,6 +31,14 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 「内容を確認する」で画像と入力値を照合し、必要に応じて修正します。「下書きとして保存」で中断でき、「確認して確定」で記録を登録します。読み取りが完了しなかった場合は、下書きから再試行するか、画像を見ながら入力してください。登録後は同じ画面から続けて撮影できます。
 
+## Excel出力
+
+集計から「Excel出力」を開き、対象年と出力方式を選びます。「まとめ」は家族と支払先の組み合わせごと、「明細」は対象となる確定済みの記録ごとに行を作ります。
+
+出力前に件数、控除対象額、適用補填額、差引と警告を確認してください。名称が長い場合は家族・医療機関の「Excel用名称」を設定できます。明細が995件を超える場合は、まとめでの出力を検討してください。未配賦の補填がある場合は給付の画面で配賦を見直します。
+
+原本Ver.3.1を読み取り専用で使い、入力済みのファイルを別名でダウンロードします。申告時は利用する年度のフォームと確定申告書等作成コーナーでの読み込みをChromeで確認してください。
+
 ## Google認証
 
 利用者がGoogle Cloudでウェブアプリ用OAuthクライアントを作り、承認済みリダイレクトURIに `http://localhost:18724/auth/google/callback` を登録します。このプロジェクトのローカルの `.env` に以下を設定して `docker compose up -d --wait` で反映します。
@@ -59,6 +67,16 @@ Laravel 13、PHP 8.4、MySQL 8.4、Nginx 1.28、Node.js 22、Vite 7、PHPUnit 12
 docker compose config --quiet
 docker compose exec -T php vendor/bin/phpunit
 docker compose exec -T php php tests/mysql/compensation-concurrency.php
+```
+
+Excel原本の構造と再計算は、合成データで確認できます。出力は作業用の一時ファイルです。再計算の期待値は対象7,000円と適用補填3,000円です。
+
+```sh
+sample=$(mktemp)
+docker compose exec -T php php tests/excel/generate-sample.php > "$sample"
+python3 app/tests/excel/verify-template.py references/input-01.xlsx "$sample"
+docker compose --profile acceptance run --rm -T spreadsheet-check < "$sample"
+rm "$sample"
 ```
 
 Playwrightは開発用の合成アカウントを使います。合成データを投入した専用環境で実行します。

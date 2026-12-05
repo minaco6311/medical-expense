@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
@@ -188,6 +189,24 @@ async function summaryWorkflow(page, masters) {
     assert.ok(bar?.width > 0 && bar?.height > 0);
 }
 
+async function excelWorkflow(page) {
+    await page.getByRole('link', { name: 'まとめで出力する（確認画面へ）' }).click();
+    await page.getByRole('heading', { name: '2024年 Excel出力の確認' }).waitFor();
+    const preview = page.getByRole('table', { name: '出力前の確認' });
+    await preview.getByRole('row', { name: /出力件数/ }).getByRole('cell', { name: /行（上限 995行）/ }).waitFor();
+    await page.getByLabel('出力方式').selectOption('details');
+    await page.getByRole('button', { name: '方式を変えて確認する' }).click();
+    await page.waitForURL(url => url.searchParams.get('mode') === 'details');
+    await page.getByRole('checkbox', { name: /確定済みの記録だけを出力/ }).check();
+    const downloadEvent = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Excelをダウンロードする' }).click();
+    const download = await downloadEvent;
+    assert.equal(download.suggestedFilename(), 'medical-expense-2024-details.xlsx');
+    assert.equal((await readFile(await download.path())).subarray(0, 4).toString('hex'), '504b0304');
+    await page.reload();
+    await page.getByText(/2024年／明細（1記録1行）／[0-9,]+行/).first().waitFor();
+}
+
 const browser = await chromium.launch({ args: ['--disable-background-networking'] });
 try {
     for (const viewport of viewports) {
@@ -208,9 +227,10 @@ try {
             const allocationUrl = await compensationWorkflow(page, expenseId, suffix);
             await receiptOcrWorkflow(page, masters, suffix);
             await summaryWorkflow(page, masters);
+            await excelWorkflow(page);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、家族・月別集計`);
+            console.log(`PASS ${viewport.width}px 医療費・画像・補填、実OCR、家族・月別集計・Excelダウンロード`);
         } finally {
             await context.close();
         }
