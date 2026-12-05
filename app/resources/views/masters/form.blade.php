@@ -22,7 +22,7 @@
         </div>
     @endif
 
-    <form method="POST"
+    <form class="app-panel record-form" method="POST"
           action="{{ $editing ? route($prefix.'.update', $record) : route($prefix.'.store') }}"
           data-duplicate-check="{{ route($prefix.'.candidates') }}"
           @if ($editing) data-current-id="{{ $record->getKey() }}" @endif>

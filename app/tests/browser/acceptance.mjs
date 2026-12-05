@@ -178,7 +178,7 @@ async function receiptOcrWorkflow(page, masters, suffix, year) {
 
 async function summaryWorkflow(page, masters, year) {
     await page.goto(`/?year=${year}`);
-    await page.getByRole('heading', { name: `${year}年の差引対象医療費` }).waitFor();
+    await page.getByRole('heading', { name: `${year}年の医療費` }).waitFor();
     await page.getByRole('link', { name: '詳しい集計を見る' }).click();
     const filters = page.getByRole('search');
     await filters.getByLabel('月', { exact: true }).selectOption('2');
@@ -285,15 +285,13 @@ async function responsiveWorkflow(page, viewport, year) {
     assert.equal(await page.getByRole('link', { name: '本文へ移動' }).evaluate(link => link === document.activeElement), true);
     await page.keyboard.press('Enter');
     assert.equal(await page.getByRole('main').evaluate(main => main === document.activeElement), true);
+    await page.evaluate(() => window.scrollTo(0, 0));
     assert.deepEqual(await nav.getByRole('link').evaluateAll(links => links.map(link =>
         link.getAttribute('aria-label') ?? [...link.childNodes].filter(node => node.nodeType === Node.TEXT_NODE).map(node => node.textContent).join('').trim()
     )), ['ホーム', '一覧', '＋登録', '集計', 'Excel出力', '設定']);
     const navBox = await nav.boundingBox();
-    if (viewport.width === 375) {
-        assert.ok(navBox.y > viewport.height - 100);
-    } else {
-        assert.ok(navBox.y < 160);
-    }
+    assert.ok(navBox.y >= 0 && navBox.y < 100);
+    assert.ok(navBox.y + navBox.height < (await page.getByRole('heading', { name: 'ホーム', exact: true }).boundingBox()).y);
     for (const link of await nav.getByRole('link').all()) {
         assert.ok((await link.boundingBox()).height >= 44);
     }
@@ -303,18 +301,10 @@ async function responsiveWorkflow(page, viewport, year) {
 
     await nav.getByRole('link', { name: '設定' }).click();
     await page.emulateMedia({ colorScheme: 'dark' });
-    await page.getByRole('radio', { name: 'OSに合わせる' }).check();
-    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
-    await page.getByRole('radio', { name: 'ライト' }).check();
-    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+    await page.evaluate(() => localStorage.setItem('theme-preference', 'dark'));
     await page.reload();
-    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
-    await page.getByRole('radio', { name: 'ダーク' }).check();
-    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
-    await page.getByRole('radio', { name: 'OSに合わせる' }).check();
-    await page.locator('html[data-theme="light"]').waitFor({ state: 'attached' });
+    assert.equal(await page.getByRole('heading', { name: 'テーマ', exact: true }).count(), 0);
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
 
     for (const url of ['/', '/new', '/expenses', '/expenses/create', '/drafts', `/summary?year=${year}`, `/summary/export?year=${year}`, '/backup', '/settings']) {
         await page.goto(url);
@@ -331,6 +321,9 @@ async function responsiveWorkflow(page, viewport, year) {
     }
     if (viewport.width === 375) {
         await page.goto('/expenses');
+        await page.locator('.mobile-record-table tbody tr').first().waitFor();
+        assert.equal(await page.locator('.mobile-record-table tbody tr').first().evaluate(el => getComputedStyle(el).display), 'grid');
+        await page.goto(`/summary?year=${year}`);
         const scroller = page.locator('.table-scroll').first();
         await scroller.focus();
         assert.equal(await scroller.evaluate(el => el === document.activeElement && el.scrollWidth > el.clientWidth), true);
@@ -391,7 +384,7 @@ try {
             await checkPublicCache(page);
             await checkOtherAccount(page, masters, receiptUrl, allocationUrl);
             assert.deepEqual(errors, []);
-            console.log(`PASS ${viewport.width}px 医療費・実OCR・集計・Excel・復元・テーマ・横溢れ`);
+            console.log(`PASS ${viewport.width}px 医療費・実OCR・集計・Excel・復元・ライト表示・横溢れ`);
         } finally {
             await context.close();
         }

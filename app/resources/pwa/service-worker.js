@@ -6,7 +6,7 @@
  * - 同一オリジンのみ扱い、外部 URL は参照しない。
  */
 const CACHE_PREFIX = 'medical-expense-public-';
-const CACHE_NAME = `${CACHE_PREFIX}v1`;
+const CACHE_NAME = `${CACHE_PREFIX}v2`;
 const OFFLINE_PATH = '/offline';
 const PUBLIC_ASSETS = [
     '/manifest.webmanifest',

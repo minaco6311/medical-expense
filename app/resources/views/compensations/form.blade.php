@@ -17,7 +17,7 @@
     @if ($errors->any())
         <div role="alert"><ul>@foreach ($errors->all() as $message)<li>{{ $message }}</li>@endforeach</ul></div>
     @endif
-    <form method="POST" action="{{ $editing ? route('compensations.update', $compensation) : route('compensations.store') }}">
+    <form class="app-panel record-form" method="POST" action="{{ $editing ? route('compensations.update', $compensation) : route('compensations.store') }}">
         @csrf
         @if ($editing) @method('PUT') @endif
 

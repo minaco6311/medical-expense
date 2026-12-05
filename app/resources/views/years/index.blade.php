@@ -25,7 +25,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('years.store') }}">
+    <form class="inline-actions" method="POST" action="{{ route('years.store') }}">
         @csrf
         <label>年（西暦） <input type="number" name="year" min="1000" max="9999" required value="{{ is_scalar(old('year')) ? old('year') : '' }}"></label>
         <button type="submit">年度を登録</button>
@@ -34,40 +34,42 @@
     @if ($years->isEmpty())
         <p>登録されている年度はありません。</p>
     @else
-        <table>
-            <thead>
-                <tr>
-                    <th scope="col">年</th>
-                    <th scope="col">記録数</th>
-                    <th scope="col">下書き</th>
-                    <th scope="col">状態</th>
-                    <th scope="col">操作</th>
+        <table class="mobile-record-table" data-fit-table role="table">
+            <thead role="rowgroup">
+                <tr role="row">
+                    <th role="columnheader" scope="col">年</th>
+                    <th role="columnheader" scope="col">記録数</th>
+                    <th role="columnheader" scope="col">下書き</th>
+                    <th role="columnheader" scope="col">状態</th>
+                    <th role="columnheader" scope="col">操作</th>
                 </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
                 @foreach ($years as $year)
-                    <tr>
-                        <td>{{ $year->year }}年</td>
-                        <td>{{ $summaries[$year->year]['count'] }}件</td>
-                        <td>{{ $summaries[$year->year]['drafts'] }}件</td>
-                        <td>{{ $year->isFiled() ? '申告済み（'.$year->filed_at->format('Y-m-d').'）' : '未申告' }}</td>
-                        <td>
-                            <a href="{{ route('expenses.index', ['year' => $year->year]) }}">この年の記録</a>
-                            @if ($year->isFiled())
-                                <form method="POST" action="{{ route('years.reopen', $year->year) }}">
-                                    @csrf
-                                    <label><input type="checkbox" name="confirm[reopen]" value="1" required> 申告済みを解除することを確認しました</label>
-                                    <button type="submit">申告済みを解除</button>
-                                </form>
-                            @else
-                                <form method="POST" action="{{ route('years.file', $year->year) }}">
-                                    @csrf
-                                    @if ($summaries[$year->year]['drafts'] > 0)
-                                        <label><input type="checkbox" name="confirm[drafts]" value="1"> 下書きが残っていることを確認しました</label>
-                                    @endif
-                                    <button type="submit">申告済みにする</button>
-                                </form>
-                            @endif
+                    <tr role="row">
+                        <td role="cell" class="mobile-row-heading">{{ $year->year }}年</td>
+                        <td role="cell" data-label="記録数">{{ $summaries[$year->year]['count'] }}件</td>
+                        <td role="cell" data-label="下書き">{{ $summaries[$year->year]['drafts'] }}件</td>
+                        <td role="cell">{{ $year->isFiled() ? '申告済み（'.$year->filed_at->format('Y-m-d').'）' : '未申告' }}</td>
+                        <td role="cell" class="mobile-row-wide">
+                            <div class="inline-actions">
+                                <a href="{{ route('expenses.index', ['year' => $year->year]) }}">この年の記録</a>
+                                @if ($year->isFiled())
+                                    <form method="POST" action="{{ route('years.reopen', $year->year) }}">
+                                        @csrf
+                                        <label><input type="checkbox" name="confirm[reopen]" value="1" required> 申告済みを解除することを確認しました</label>
+                                        <button type="submit">申告済みを解除</button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route('years.file', $year->year) }}">
+                                        @csrf
+                                        @if ($summaries[$year->year]['drafts'] > 0)
+                                            <label><input type="checkbox" name="confirm[drafts]" value="1"> 下書きが残っていることを確認しました</label>
+                                        @endif
+                                        <button type="submit">申告済みにする</button>
+                                    </form>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @endforeach

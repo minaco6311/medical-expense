@@ -7,7 +7,7 @@
 <x-layout title="補填の検討">
     <h1>補填の検討（{{ $year }}年）</h1>
 
-    <form method="GET" action="{{ route('compensations.index') }}">
+    <form class="inline-actions" method="GET" action="{{ route('compensations.index') }}">
         <label>年度
             <select name="year">
                 @foreach (collect($years)->push($year)->unique()->sortDesc() as $y)
@@ -65,34 +65,36 @@
         @if ($report['compensations'] === [])
             <p>この年の給付はありません。</p>
         @else
-            <table>
-                <thead>
-                    <tr>
-                        <th scope="col">給付</th><th scope="col">種別</th><th scope="col">金額</th>
-                        <th scope="col">配賦済み</th><th scope="col">未配賦</th><th scope="col">状態</th><th scope="col">備考</th><th scope="col">操作</th>
+            <table class="mobile-record-table" data-fit-table role="table">
+                <thead role="rowgroup">
+                    <tr role="row">
+                        <th role="columnheader" scope="col">給付</th><th role="columnheader" scope="col">種別</th><th role="columnheader" scope="col">金額</th>
+                        <th role="columnheader" scope="col">配賦済み</th><th role="columnheader" scope="col">未配賦</th><th role="columnheader" scope="col">状態</th><th role="columnheader" scope="col">備考</th><th role="columnheader" scope="col">操作</th>
                     </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                     @foreach ($report['compensations'] as $line)
                         @php $c = $line['compensation']; @endphp
-                        <tr>
-                            <td>#{{ $c->id }}</td>
-                            <td>{{ $c->kind->label() }}</td>
-                            <td>{{ $yen($c->amount) }}</td>
-                            <td>{{ $yen($line['allocated']) }}</td>
-                            <td>{{ $yen($line['unallocated']) }}</td>
-                            <td>{{ $states[$line['state']] }}</td>
-                            <td class="preserve-lines">{{ $c->notes }}</td>
-                            <td>
-                                <a href="{{ route('compensations.allocations.edit', $c) }}">配賦を入力</a>
-                                <a href="{{ route('compensations.edit', $c) }}">修正</a>
-                                <form method="POST" action="{{ route('compensations.destroy', $c) }}">
-                                    @csrf @method('DELETE')
-                                    @if (in_array($c->target_year, $filedYears, true))
-                                        <label><input type="checkbox" name="confirm[filed_year]" value="1"> 申告済み年度の削除を確認しました</label>
-                                    @endif
-                                    <button type="submit">削除</button>
-                                </form>
+                        <tr role="row">
+                            <td role="cell">#{{ $c->id }}</td>
+                            <td role="cell">{{ $c->kind->label() }}</td>
+                            <td role="cell" data-label="金額">{{ $yen($c->amount) }}</td>
+                            <td role="cell" data-label="配賦済み">{{ $yen($line['allocated']) }}</td>
+                            <td role="cell" data-label="未配賦">{{ $yen($line['unallocated']) }}</td>
+                            <td role="cell">{{ $states[$line['state']] }}</td>
+                            <td role="cell" class="preserve-lines mobile-row-wide">{{ $c->notes }}</td>
+                            <td role="cell" class="mobile-row-wide">
+                                <div class="inline-actions">
+                                    <a href="{{ route('compensations.allocations.edit', $c) }}">配賦を入力</a>
+                                    <a href="{{ route('compensations.edit', $c) }}">修正</a>
+                                    <form method="POST" action="{{ route('compensations.destroy', $c) }}">
+                                        @csrf @method('DELETE')
+                                        @if (in_array($c->target_year, $filedYears, true))
+                                            <label><input type="checkbox" name="confirm[filed_year]" value="1"> 申告済み年度の削除を確認しました</label>
+                                        @endif
+                                        <button type="submit">削除</button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @endforeach

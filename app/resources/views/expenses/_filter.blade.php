@@ -1,7 +1,7 @@
 {{-- 検索フォーム。$search, $action, $members, $providers --}}
 @php($f = $search->filters)
 <form method="GET" action="{{ $action }}" role="search">
-    <fieldset>
+    <fieldset class="filter-grid">
         <legend>絞り込み</legend>
 
         <label>通院日（開始） <input type="date" name="from" value="{{ $f['from'] }}"></label>
@@ -70,7 +70,7 @@
             </select>
         </label>
 
-        <label>フリーワード
+        <label class="filter-wide">フリーワード
             <input type="search" name="q" value="{{ $f['q'] }}" maxlength="100" placeholder="備考・区間・家族名・機関名">
         </label>
         <label>並び順
@@ -81,8 +81,10 @@
             </select>
         </label>
 
-        <button type="submit">検索</button>
+        <div class="filter-actions">
+<button type="submit">検索</button>
         <a href="{{ $action }}">条件をクリア</a>
+        </div>
     </fieldset>
 </form>
 

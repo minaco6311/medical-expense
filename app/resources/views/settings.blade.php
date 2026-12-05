@@ -13,18 +13,6 @@
         </ul>
     </section>
 
-    <section class="app-panel" aria-labelledby="settings-theme">
-        <h2 id="settings-theme">テーマ</h2>
-        <fieldset>
-            <legend>表示の明るさ（この端末に保存されます）</legend>
-            <div class="theme-options">
-                <label><input type="radio" name="theme-choice" value="system" checked> OSに合わせる</label>
-                <label><input type="radio" name="theme-choice" value="light"> ライト</label>
-                <label><input type="radio" name="theme-choice" value="dark"> ダーク</label>
-            </div>
-        </fieldset>
-    </section>
-
     <section class="app-panel" aria-labelledby="settings-account">
         <h2 id="settings-account">アカウント</h2>
         <p>{{ config('app.name') }}</p>

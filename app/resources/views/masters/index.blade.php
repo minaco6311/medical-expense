@@ -12,7 +12,7 @@
         <p><a href="{{ route($prefix.'.create') }}">{{ $label }}を追加</a></p>
     @endif
 
-    <form method="GET" action="{{ route($prefix.'.index') }}" role="search" @class(['family-list-search' => $family])>
+    <form method="GET" action="{{ route($prefix.'.index') }}" role="search" @class(['family-list-search'])>
         <label>
             名前で検索
             <input type="search" name="q" value="{{ $term }}" maxlength="100"
@@ -33,7 +33,7 @@
     @if ($records->isEmpty())
         <p>{{ $term !== '' ? '該当する'.$label.'はありません。' : '登録されている'.$label.'はありません。' }}</p>
     @else
-        <table @if ($family) class="family-list-table" data-fit-table role="table" @endif>
+        <table @if ($family) class="family-list-table" @else class="mobile-record-table" @endif data-fit-table role="table">
             <thead role="rowgroup">
                 <tr role="row">
                     <th scope="col" role="columnheader">名前</th>
@@ -46,27 +46,27 @@
             <tbody role="rowgroup">
                 @foreach ($records as $record)
                     <tr role="row">
-                        <td role="cell" class="family-list-name">{{ $record->name }}</td>
+                        <td role="cell" class="family-list-name mobile-row-heading">{{ $record->name }}</td>
                         <td role="cell" class="family-list-excel">
                             @if ($family)<span class="family-list-mobile-label">Excel用名称</span>@endif
                             {{ $record->excel_name ?? '（名前と同じ）' }}
                         </td>
                         <td role="cell" class="family-list-color">@include($prefix.'._summary', ['record' => $record])</td>
                         <td role="cell" class="family-list-state">{{ $record->isArchived() ? 'アーカイブ済み' : '使用中' }}</td>
-                        <td role="cell" class="family-list-controls">
-                            <div @class(['family-list-actions' => $family])>
-                            <a @class(['button button-secondary' => $family]) href="{{ route($prefix.'.edit', $record) }}">編集</a>
-                            @if ($record->isArchived())
-                                <form method="POST" action="{{ route($prefix.'.unarchive', $record) }}">
-                                    @csrf
-                                    <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管を解除' : 'アーカイブ解除' }}</button>
-                                </form>
-                            @else
-                                <form method="POST" action="{{ route($prefix.'.archive', $record) }}">
-                                    @csrf
-                                    <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管' : 'アーカイブ' }}</button>
-                                </form>
-                            @endif
+                        <td role="cell" class="family-list-controls mobile-row-wide">
+                            <div @class([$family ? 'family-list-actions' : 'inline-actions'])>
+                                <a @class(['button button-secondary' => $family]) href="{{ route($prefix.'.edit', $record) }}">編集</a>
+                                @if ($record->isArchived())
+                                    <form method="POST" action="{{ route($prefix.'.unarchive', $record) }}">
+                                        @csrf
+                                        <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管を解除' : 'アーカイブ解除' }}</button>
+                                    </form>
+                                @else
+                                    <form method="POST" action="{{ route($prefix.'.archive', $record) }}">
+                                        @csrf
+                                        <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管' : 'アーカイブ' }}</button>
+                                    </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

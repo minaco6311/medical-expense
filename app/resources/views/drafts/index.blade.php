@@ -41,7 +41,7 @@
 
     <section class="app-panel" aria-labelledby="capture-heading">
         <h2 id="capture-heading">撮影・画像の選択</h2>
-        <form method="POST" action="{{ route('drafts.store') }}" enctype="multipart/form-data">
+        <form class="compact-fields" method="POST" action="{{ route('drafts.store') }}" enctype="multipart/form-data">
             @csrf
             <input type="hidden" name="operation_id" value="{{ $operationId }}">
 
@@ -61,7 +61,7 @@
             <button type="submit">取り込んで読み取る</button>
         </form>
 
-        <p>
+        <p class="inline-actions">
             <a href="{{ route('expenses.create') }}">医療費を手入力で追加</a> /
             <a href="{{ route('expenses.create', ['kind' => 'transit']) }}">交通費を追加</a>
         </p>

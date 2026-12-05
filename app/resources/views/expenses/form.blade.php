@@ -114,10 +114,12 @@
 
         @include('expenses._confirmations', ['messages' => session('confirmations', [])])
 
+        <div class="inline-actions">
         @if (! $editing || $expense->isDraft())
             <button type="submit" name="status" value="draft">下書きとして保存</button>
         @endif
         <button type="submit" name="status" value="confirmed">{{ $editing && ! $expense->isDraft() ? '更新する' : '確定して保存' }}</button>
+        </div>
     </form>
 
     @if ($editing)

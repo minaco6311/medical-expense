@@ -12,7 +12,7 @@ const browser = await chromium.launch({
     args: ['--disable-background-networking'],
     ignoreDefaultArgs: ['--disable-back-forward-cache'],
 });
-const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 } });
+const context = await browser.newContext({ baseURL, viewport: { width: 1280, height: 900 }, colorScheme: 'dark' });
 const page = await context.newPage();
 
 async function login(account) {
@@ -89,6 +89,7 @@ try {
     await context.setOffline(true);
     await page.goto('/expenses').catch(() => {});
     await page.getByRole('heading', { name: 'オフラインです' }).waitFor();
+    assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
     assert.equal(await page.getByText('合成ユーザーA').count(), 0);
     await context.setOffline(false);
 

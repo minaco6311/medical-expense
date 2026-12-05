@@ -113,7 +113,7 @@ try {
             const page = await context.newPage();
             await login(page);
             await page.goto('/?year=2026');
-            await page.getByRole('region', { name: '確定申告の準備' }).getByRole('link', { name: '2026年の医療費をExcelに出力する' }).click();
+            await page.getByRole('region', { name: '確定申告の準備' }).getByRole('link', { name: '2026年のExcel出力' }).click();
             await checkPreview(page, 2026, 10, 10, '23,000円');
             await page.getByRole('link', { name: 'ホームに戻る' }).click();
             await page.waitForURL('**/?year=2026');
@@ -150,7 +150,7 @@ try {
             await checkPreview(page, 2026, 10, 10, '23,000円');
 
             await page.emulateMedia({ colorScheme: 'dark' });
-            await page.locator('html[data-theme="dark"]').waitFor({ state: 'attached' });
+            assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
             assert.equal(await downloadButton(page).evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(33, 115, 70)');
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), true);
             await exportFile(page, width, 2026, 'summary', 10);
@@ -185,7 +185,7 @@ try {
                 await page.waitForURL(url => url.searchParams.get('history_page') === '1');
             }
             await page.getByRole('link', { name: 'ホームに戻る' }).click();
-            await page.getByRole('link', { name: '2025年の医療費をExcelに出力する' }).waitFor();
+            await page.getByRole('link', { name: '2025年のExcel出力' }).waitFor();
             console.log(`PASS ${width}px Excelの全導線、年度・方式、確認、二重送信、履歴と戻る操作`);
         } finally {
             await context.close();

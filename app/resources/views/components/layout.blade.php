@@ -12,7 +12,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="robots" content="noindex, nofollow">
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="light">
     <meta name="theme-color" content="#50759E">
     <meta name="auth-state" content="{{ auth()->check() ? '1' : '0' }}">
     @if (session('session_ended'))
@@ -37,12 +37,12 @@
     @auth
         <nav class="app-nav" aria-label="メインメニュー">
             <ul>
-                <li><a href="{{ route('home', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('home')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⌂</span>ホーム</a></li>
-                <li><a href="{{ route('expenses.index') }}" @if ($inList) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">☰</span>一覧</a></li>
-                <li class="nav-create-wrap"><a class="nav-create" href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">＋</span>登録</a></li>
-                <li><a href="{{ route('summary.index', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('summary.index')) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">▥</span>集計</a></li>
+                <li><a href="{{ route('home', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('home')) aria-current="page" @endif><x-ui-icon name="home" />ホーム</a></li>
+                <li><a href="{{ route('expenses.index') }}" @if ($inList) aria-current="page" @endif><x-ui-icon name="list" />一覧</a></li>
+                <li><a class="nav-create" href="{{ route('new') }}" aria-label="＋登録" @if ($inCreate) aria-current="page" @endif><x-ui-icon name="add" />登録</a></li>
+                <li><a href="{{ route('summary.index', $reportYear ? ['year' => $reportYear] : []) }}" @if (request()->routeIs('summary.index')) aria-current="page" @endif><x-ui-icon name="chart" />集計</a></li>
                 <li><a class="nav-excel" href="{{ route('summary.export', $reportYear ? ['year' => $reportYear] : []) }}" @if ($inExcel) aria-current="page" @endif><x-excel-icon />Excel出力</a></li>
-                <li><a href="{{ route('settings') }}" @if ($inSettings) aria-current="page" @endif><span class="nav-glyph" aria-hidden="true">⚙</span>設定</a></li>
+                <li><a href="{{ route('settings') }}" @if ($inSettings) aria-current="page" @endif><x-ui-icon name="settings" />設定</a></li>
             </ul>
         </nav>
     @endauth

@@ -7,7 +7,7 @@
 
     @php($f = $summary['filters'])
     <form method="GET" action="{{ route('summary.index') }}" role="search">
-        <fieldset>
+        <fieldset class="filter-grid">
             <legend>絞り込み</legend>
             <div>
                 <label for="summary-year">年</label>
@@ -57,8 +57,10 @@
                     @endforeach
                 </select>
             </div>
-            <button type="submit">集計する</button>
+            <div class="filter-actions">
+<button type="submit">集計する</button>
             <a href="{{ route('summary.index') }}">条件をクリア</a>
+        </div>
         </fieldset>
     </form>
 

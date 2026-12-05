@@ -62,16 +62,16 @@ try {
             await family.selectOption({ label: '家族C' });
             assert.equal(await page.locator('#family_member_id-select-color').evaluate(dot => getComputedStyle(dot).backgroundColor), 'rgb(203, 156, 255)');
 
-            for (const theme of ['light', 'dark']) {
-                await page.emulateMedia({ colorScheme: theme });
+            for (const colorScheme of ['light', 'dark']) {
+                await page.emulateMedia({ colorScheme });
                 await page.goto('/expenses?year=2026');
-                await page.locator(`html[data-theme="${theme}"]`).waitFor({ state: 'attached' });
+                assert.equal(await page.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(240, 244, 250)');
                 await page.getByText('該当 10件', { exact: false }).waitFor();
                 for (const [i, name] of families.entries()) {
                     const label = page.locator('.family-label').filter({ hasText: new RegExp(`^${name}$`) }).first();
                     const styles = await label.evaluate(el => [
                         el.style.getPropertyValue('--family-color').trim(), getComputedStyle(el).color,
-                        getComputedStyle(el.closest('tr').firstElementChild).borderInlineStartColor,
+                        getComputedStyle(window.innerWidth <= 720 ? el.closest('tr') : el.closest('tr').firstElementChild).borderInlineStartColor,
                     ]);
                     assert.equal(styles[0], palette[i]);
                     assert.equal(styles[1], 'rgb(24, 41, 67)');
@@ -101,7 +101,7 @@ try {
             const combination = page.getByRole('table', { name: '家族×医療機関', exact: true }).getByRole('row').filter({ hasText: '家族A' });
             assert.equal(await combination.getByRole('cell').first().textContent(), '1');
             await combination.getByRole('cell', { name: '1,200円', exact: true }).first().waitFor();
-            console.log(`PASS ${width}px 家族一覧・配色・ライト/ダーク・登録選択・検索と集計`);
+            console.log(`PASS ${width}px 家族一覧・配色・ライト表示・登録選択・検索と集計`);
         } finally {
             await context.close();
         }

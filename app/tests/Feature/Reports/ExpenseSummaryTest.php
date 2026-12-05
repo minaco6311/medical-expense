@@ -173,8 +173,8 @@ class ExpenseSummaryTest extends CompensationTestCase
             ->assertDontSee('999円')
             ->assertSee('差引対象医療費')
             ->assertSee('税務上の控除額・還付額は申告時に確認してください')
-            ->assertSee('領収書を撮影・取り込む')
-            ->assertSee('手入力で記録する')
+            ->assertSee('領収書撮影')
+            ->assertSee('手入力')
             ->assertSee('最近の記録')
             ->assertSee('未確認の下書き')
             ->assertSee('name="year"', false);

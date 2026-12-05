@@ -5,42 +5,9 @@ import '../css/theme.css';
 import '../css/summary.css';
 import '../css/families.css';
 import '../css/excel.css';
+import '../css/mobile.css';
 
 document.documentElement.dataset.appReady = 'true';
-
-/** テーマ: system（OS連動）/ light / dark。選択は localStorage に保存する。 */
-const themeKey = 'theme-preference';
-const readTheme = () => {
-    try {
-        const value = localStorage.getItem(themeKey);
-        return ['light', 'dark'].includes(value) ? value : 'system';
-    } catch {
-        return 'system';
-    }
-};
-const media = window.matchMedia('(prefers-color-scheme: dark)');
-let theme = readTheme();
-const applyTheme = () => {
-    document.documentElement.dataset.theme = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme;
-};
-applyTheme();
-media.addEventListener('change', applyTheme);
-document.querySelectorAll('input[name="theme-choice"]').forEach((radio) => {
-    radio.checked = radio.value === theme;
-    radio.addEventListener('change', () => {
-        theme = radio.value;
-        try {
-            if (radio.value === 'system') {
-                localStorage.removeItem(themeKey);
-            } else {
-                localStorage.setItem(themeKey, radio.value);
-            }
-        } catch {
-            // 保存できない環境では、このページの間だけ反映する
-        }
-        applyTheme();
-    });
-});
 
 /** 表は横スクロール枠で包み、画面全体の横溢れを防ぐ（キーボードでもスクロール可能）。 */
 document.querySelectorAll('table:not([data-fit-table])').forEach((table) => {

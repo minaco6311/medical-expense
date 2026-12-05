@@ -5,23 +5,23 @@
     <p>バックアップの検証に成功しました（暗号化・改ざん・作成したアカウントを確認済み）。まだ何も復元していません。</p>
     <p>この確認は {{ \Illuminate\Support\Carbon::createFromTimestamp($expiresAt)->format('H:i') }} まで有効です。</p>
 
-    <table>
+    <table class="mobile-record-table" data-fit-table role="table">
         <caption>復元される内容</caption>
-        <thead>
-            <tr>
-                <th scope="col">種類</th>
-                <th scope="col">追加される</th>
-                <th scope="col">既に同じ内容がある（そのまま）</th>
-                <th scope="col">競合</th>
+        <thead role="rowgroup">
+            <tr role="row">
+                <th role="columnheader" scope="col">種類</th>
+                <th role="columnheader" scope="col">追加される</th>
+                <th role="columnheader" scope="col">既に同じ内容がある（そのまま）</th>
+                <th role="columnheader" scope="col">競合</th>
             </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
             @foreach ($labels as $section => $label)
-                <tr>
-                    <th scope="row">{{ $label }}</th>
-                    <td>{{ $plan['counts'][$section]['new'] }}件</td>
-                    <td>{{ $plan['counts'][$section]['same'] }}件</td>
-                    <td>{{ $plan['counts'][$section]['conflict'] }}件</td>
+                <tr role="row">
+                    <th scope="row" role="rowheader" class="mobile-row-wide">{{ $label }}</th>
+                    <td role="cell" data-label="追加">{{ $plan['counts'][$section]['new'] }}件</td>
+                    <td role="cell" data-label="一致">{{ $plan['counts'][$section]['same'] }}件</td>
+                    <td role="cell" data-label="競合">{{ $plan['counts'][$section]['conflict'] }}件</td>
                 </tr>
             @endforeach
         </tbody>

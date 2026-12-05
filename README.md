@@ -35,6 +35,8 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 対応ブラウザのインストールメニューや共有メニューから「ホーム画面に追加」を選びます。接続が切れた場合は案内を表示し、医療費の閲覧・入力は接続の復旧後に再開できます。
 
+ブラウザとホーム画面から起動した場合は、OSの配色設定にかかわらずライト表示です。スマートフォンでは上部にナビゲーションがあり、ホームの「領収書撮影」「手入力」「交通費」が横一列に並びます。「領収書撮影」から保存済みの画像も選べます。
+
 ## Excel出力
 
 ナビゲーションの「Excel出力」、ホームの「確定申告の準備」、集計画面の上下にある「Excelに出力する」から開けます。ホームと集計からは選択中の年を引き継ぎます。申告用のExcelには対象年の確定済みで控除対象の記録全体が入り、集計画面で設定した絞り込みはその画面に適用します。
@@ -85,6 +87,7 @@ MEDICAL_PORT=18725 APP_URL=http://localhost:18725 MEDICAL_DEMO_AUTH=true \
 docker compose -p medical-expense-acceptance exec -T php php artisan migrate --force --seed
 docker compose -p medical-expense-acceptance exec -T php vendor/bin/phpunit
 docker compose -p medical-expense-acceptance exec -T php php tests/mysql/compensation-concurrency.php
+docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/mobile-layout.mjs
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/family-preview.mjs
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/excel-preview.mjs
 docker compose -p medical-expense-acceptance --profile acceptance run --rm browser
@@ -105,6 +108,8 @@ rm "$sample"
 
 出力履歴を作るPlaywrightテストは、利用用プロジェクト `medical-expense-local` では実行せず、上記の隔離環境を使います。
 
+Playwrightを短時間に続けて実行する場合は、スクリプトの間にテスト環境のキャッシュを `docker compose -p medical-expense-acceptance exec -T php php artisan cache:clear` で消去すると、ログイン制限の試行回数を別々に検証できます。
+
 ## ブラウザ確認用の合成データ
 
 「合成ユーザーAでログイン」すると、2026年の確認用の家族4人、医療機関6件、医療費10件を確認できます。支払額と差引額は23,000円、補填額は0円です。設定の「家族」から4色の表示と選択を確認できます。登録済みの別の表示色も編集画面で保持できます。
@@ -115,7 +120,7 @@ rm "$sample"
 
 1. Chromeで `http://localhost:18724` を開きます。合成アカウントで確かめる場合は、iTermで `MEDICAL_DEMO_AUTH=true docker compose up -d --wait` を実行します。
 2. 家族と医療機関を選び、合成領収書を登録します。OCRの候補を修正してから確定し、一覧で検索と編集、集計で月・家族の絞り込みを確認します。
-3. Excelをダウンロードして件数と合計を確認します。設定からテーマを切り替え、合成データで暗号化バックアップのダウンロードと復元のプレビューを操作します。
+3. Excelをダウンロードして件数と合計を確認します。設定から、合成データで暗号化バックアップのダウンロードと復元のプレビューを操作します。OSをダークモードにしてもアプリがライト表示になることを確認します。
 4. 対応端末でホーム画面に追加できることを確認します。ログアウト後、戻る操作で記録が表示されないことを確認します。
 
 Googleの実ログインはOAuth設定後、スマートフォンでの撮影はHTTPSで接続後に確認してください。申告サイトへの読み込みは、利用する年のフォームと手順を確認したうえで利用者が行います。

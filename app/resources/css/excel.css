@@ -1,5 +1,4 @@
 :root { --excel-green: #217346; --excel-highlight: #e5f3eb; --excel-ink: #175231; }
-:root[data-theme="dark"] { --excel-highlight: #234433; --excel-ink: #b3e6c6; }
 
 .excel-icon {
     display: inline-grid;
