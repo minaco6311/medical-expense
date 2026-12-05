@@ -4,6 +4,7 @@ namespace App\Services\Backup;
 
 use App\Models\User;
 use App\Services\Receipts\ReceiptStorage;
+use Illuminate\Contracts\Session\Session;
 use Throwable;
 
 /**
@@ -14,6 +15,8 @@ use Throwable;
  */
 final class BackupStaging
 {
+    public const SESSION_KEY = 'backup.restore';
+
     private const TOKEN = '/\A[0-9a-f]{32}\z/';
 
     public function __construct(private readonly ReceiptStorage $storage) {}
@@ -99,6 +102,14 @@ final class BackupStaging
             $this->storage->disk()->delete($this->key($owner, $token));
         } catch (Throwable) {
             // 期限切れの sweep が後で片付ける。
+        }
+    }
+
+    public function discardPending(User $owner, Session $session): void
+    {
+        $pending = $session->pull(self::SESSION_KEY);
+        if (is_array($pending) && is_string($pending['token'] ?? null)) {
+            $this->forget($owner, $pending['token']);
         }
     }
 

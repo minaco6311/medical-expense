@@ -23,7 +23,7 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 アップロード時に向きを補正し、位置情報などのメタデータを除去します。詳細画面の「原寸で開く」で判読用の画像を開けます。画像の削除処理が一時的に失敗したときは、iTermで `docker compose exec -T php php artisan receipts:purge-pending` を実行すると再試行できます。
 
-スマートフォンからアクセスする場合は、端末が信頼する証明書でHTTPSを構成してください。デスクトップのChromeで `localhost` を開く構成はローカルテスト用です。[PWAの安全な接続条件](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
+スマートフォンからアクセスする場合は、Mac上のHTTPSリバースプロキシからComposeのループバックポートに転送し、端末が信頼する証明書を使います。プロキシは正しい `Host` を転送し、外部から届いた転送ヘッダーを除去してからHTTPSの転送ヘッダーを設定します。`.env` の `TRUSTED_PROXIES` にはアプリから見えるプロキシの接続元IPのみを指定し、`APP_URL` と `GOOGLE_REDIRECT_URI` をHTTPSのURLに変更して `SESSION_SECURE_COOKIE=true` を指定します。デスクトップのChromeでは `localhost` でもPWAを確認できます。[PWAの安全な接続条件](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable)
 
 ### 撮影・日本語OCR
 

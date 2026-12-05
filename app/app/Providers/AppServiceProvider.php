@@ -13,6 +13,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         RateLimiter::for('login', static fn (Request $request): Limit => Limit::perMinute(10)->by('login|'.$request->ip()));
+        RateLimiter::for('private-files', static fn (Request $request): Limit => Limit::perMinute(10)
+            ->by($request->route()->getName().'|'.$request->user()->getAuthIdentifier()));
 
         Model::preventLazyLoading(! $this->app->isProduction());
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());

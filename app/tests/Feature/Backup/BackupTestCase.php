@@ -33,8 +33,9 @@ abstract class BackupTestCase extends ReceiptTestCase
     {
         parent::setUp();
 
-        $this->alice->forceFill(['google_sub' => 'synthetic-sub-alice'])->save();
-        $this->bob->forceFill(['google_sub' => 'synthetic-sub-bob'])->save();
+        $this->alice->forceFill(['google_sub' => 'synthetic-sub-alice', 'email_verified_at' => now()])->save();
+        $this->bob->forceFill(['google_sub' => 'synthetic-sub-bob', 'email_verified_at' => now()])->save();
+        config(['services.google.allowed_emails' => [$this->alice->email, $this->bob->email]]);
 
         $base = sys_get_temp_dir().'/medical-backup-test-'.bin2hex(random_bytes(6));
         $this->tempRoot = $base.'-tmp';

@@ -26,8 +26,6 @@ use Throwable;
  */
 final class BackupController
 {
-    private const SESSION = 'backup.restore';
-
     public function __construct(
         private readonly BackupExporter $exporter,
         private readonly BackupRestorer $restorer,
@@ -114,8 +112,8 @@ final class BackupController
         }
 
         // 同じクライアントのセッションにだけ「確認済みの内容」を結び付ける（パスワードは含めない）。
-        $this->forgetPending($request, $owner);
-        $request->session()->put(self::SESSION, [
+        $this->staging->discardPending($owner, $request->session());
+        $request->session()->put(BackupStaging::SESSION_KEY, [
             'token' => $staged['token'],
             'sha256' => $staged['sha256'],
             'expires_at' => $staged['expires_at'],
@@ -145,7 +143,7 @@ final class BackupController
         }
 
         $owner = $request->user();
-        $pending = $request->session()->pull(self::SESSION);
+        $pending = $request->session()->pull(BackupStaging::SESSION_KEY);
         $token = (string) $request->input('token');
 
         $temp = null;
@@ -182,7 +180,7 @@ final class BackupController
 
     public function cancel(Request $request): RedirectResponse
     {
-        $this->forgetPending($request, $request->user());
+        $this->staging->discardPending($request->user(), $request->session());
 
         return redirect()->route('backup.index')->with('status', '復元を取りやめました。');
     }
@@ -195,14 +193,6 @@ final class BackupController
             return true;
         } catch (BackupException) {
             return false;
-        }
-    }
-
-    private function forgetPending(Request $request, User $owner): void
-    {
-        $pending = $request->session()->pull(self::SESSION);
-        if (is_array($pending) && is_string($pending['token'] ?? null)) {
-            $this->staging->forget($owner, $pending['token']);
         }
     }
 

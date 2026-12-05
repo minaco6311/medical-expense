@@ -34,6 +34,7 @@ services:
       DB_PASSWORD: medical-expense-local-only
       SESSION_DRIVER: file
       SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       CACHE_STORE: file
       QUEUE_CONNECTION: sync
       LOG_CHANNEL: stderr

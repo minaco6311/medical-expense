@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Middleware\PrivateWebResponse;
+use App\Http\Middleware\TrustConfiguredProxies;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -13,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(prepend: [PrivateWebResponse::class]);
         $middleware->trimStrings(except: ['backup_password', 'backup_password_confirmation']);
+
+        $middleware->replace(TrustProxies::class, TrustConfiguredProxies::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['current_password', 'password', 'password_confirmation', 'backup_password', 'backup_password_confirmation']);

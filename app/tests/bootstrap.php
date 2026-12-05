@@ -22,6 +22,7 @@ $testingEnvironment = [
     'GOOGLE_REDIRECT_URI' => '',
     'GOOGLE_ALLOWED_EMAILS' => '',
     'PRIVATE_STORAGE_DISK' => 'local',
+    'TRUSTED_PROXIES' => '',
 ];
 
 foreach ($testingEnvironment as $key => $value) {
