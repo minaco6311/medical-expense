@@ -145,15 +145,29 @@ async function receiptOcrWorkflow(page, masters, suffix, year) {
     await results.getByRole('status').filter({ hasText: '読み取り完了' }).waitFor();
     await results.getByRole('link', { name: '内容を確認する' }).click();
     const draftUrl = page.url();
+    const preview = page.getByRole('link', { name: '画像を拡大して開く' });
+    await preview.locator('img').evaluate(image => image.decode());
+    const previewBox = await preview.locator('img').boundingBox();
     const candidates = page.getByRole('region', { name: /読み取り結果/ });
-    for (const candidate of ['標本中央病院', 'テスト ハナコ', '2024-02-29', '3,600円']) {
+    assert.ok(await candidates.getByText(/抽出できた項目/).isVisible());
+    if (page.viewportSize().width < 800) {
+        assert.ok(previewBox.height <= 85, 'スマートフォンのプレビューはコンパクト');
+        assert.ok(previewBox.y < (await candidates.boundingBox()).y);
+    } else {
+        assert.ok(previewBox.x < (await candidates.boundingBox()).x, 'PCは左右に並ぶ');
+    }
+    assert.equal(await page.locator('input[name="reviewed"]').isChecked(), false);
+    for (const candidate of ['標本中央病院', '2024-02-29', '3,600円']) {
         await candidates.getByText(candidate, { exact: false }).waitFor();
     }
+    assert.match((await candidates.innerText()).replace(/\s+/gu, ''), /テストハナコ/u);
     await page.getByLabel('通院日（支払日）').fill(`${year}-02-29`);
     await page.locator('select[name="family_member_id"]').selectOption(String(masters.familyId));
     await page.locator('select[name="medical_provider_id"]').selectOption({ label: masters.provider });
     await page.getByLabel('支払額（円）', { exact: true }).fill('3700');
+    await page.getByText('対象外・備考・交通費など', { exact: true }).click();
     await page.getByLabel('控除対象額（円）', { exact: true }).fill('3500');
+    await page.locator('input[name="categories[]"][value="treatment"]').check();
     const notes = `OCR 合成記録 ${suffix}`;
     await page.getByLabel('備考').fill(notes);
     await page.getByRole('button', { name: '下書きとして保存' }).click();

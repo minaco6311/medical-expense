@@ -79,4 +79,52 @@ class ReceiptTextParserTest extends TestCase
         $this->assertTrue(ReceiptTextParser::isEmpty($this->parse("~~ ## \n ..")));
         $this->assertFalse(ReceiptTextParser::isEmpty($this->parse(self::SAMPLE)));
     }
+
+    public function test_extracts_table_cells_and_prefers_actual_receipt_amount_and_payment_date(): void
+    {
+        $c = $this->parse("医療法人社団 見本会 標本歯科医院
+患者氏名 | 見本　アキ 様 患者番号 98441
+診療日 | 令和8年11月28日
+会計日 |
+Ｒ８．１２．４
+総点数 | 290点
+合計金額 | 2,900 円
+領収額 合計 | 870 円
+電話 000-000-0000
+初診料"
+            ."\f標本歯科");
+
+        $this->assertSame(['標本歯科医院'], $c['provider']);
+        $this->assertSame(['見本 アキ'], $c['patient']);
+        $this->assertSame(['2026-12-04', '2026-11-28'], $c['date']);
+        $this->assertSame('2026-12-04', $c['preferred_date']);
+        $this->assertSame([870], $c['amount']);
+        $this->assertSame(['treatment'], $c['category']);
+    }
+
+    public function test_requires_cross_pass_agreement_before_stripping_an_ambiguous_provider_prefix(): void
+    {
+        $single = $this->parse('ABC 標本中央病院');
+        $this->assertSame(['ABC標本中央病院'], $single['provider']);
+
+        $passes = $this->parse("療 法人 社団 見本 標 本 中 央 病 院\fABC 標本中央病院");
+        $this->assertSame('標本中央病院', $passes['provider'][0]);
+    }
+
+    public function test_conflicting_payment_dates_and_categories_remain_candidates(): void
+    {
+        $c = $this->parse("領収日 2026/12/4\n介護保険サービス\f領収日 2026/12/9\n医薬品購入");
+
+        $this->assertSame(['2026-12-04', '2026-12-09'], $c['date']);
+        $this->assertArrayNotHasKey('preferred_date', $c);
+        $this->assertSame(['care', 'medicine'], $c['category']);
+        $this->assertArrayNotHasKey('preferred_category', $c);
+    }
+
+    public function test_never_guesses_the_amount_from_points_negative_amounts_or_numbers_without_a_label(): void
+    {
+        $c = $this->parse("合計金額 290 点\n支払額 -870円\n受付番号 123456\n電話 000-000-0000\n870円");
+
+        $this->assertSame([], $c['amount']);
+    }
 }

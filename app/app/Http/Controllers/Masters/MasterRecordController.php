@@ -104,7 +104,7 @@ abstract class MasterRecordController
         ]);
     }
 
-    public function create(): View
+    public function create(Request $request): View
     {
         return view('masters.form', $this->viewData(['record' => $this->newRecord()]));
     }
@@ -121,6 +121,11 @@ abstract class MasterRecordController
 
         $record = $this->relation($request->user())->create($data);
 
+        return $this->afterStore($request, $record);
+    }
+
+    protected function afterStore(Request $request, Model $record): RedirectResponse
+    {
         return redirect()
             ->route($this->routePrefix().'.index')
             ->with('status', "{$this->label()}「{$record->name}」を登録しました。");
@@ -262,7 +267,7 @@ abstract class MasterRecordController
     }
 
     /** @param array<string, mixed> $data */
-    private function viewData(array $data): array
+    protected function viewData(array $data): array
     {
         return [
             'prefix' => $this->routePrefix(),

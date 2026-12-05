@@ -3,6 +3,7 @@
 namespace Tests\Feature\Backup;
 
 use App\Models\Receipt;
+use App\Models\ReceiptDraft;
 use App\Services\Backup\BackupException;
 use App\Services\Backup\BackupRestorer;
 use App\Services\Receipts\ReceiptStorage;
@@ -70,6 +71,23 @@ class BackupRestoreTest extends BackupTestCase
         }
         $this->assertCount(6, $this->files());
         $this->assertNoTempLeft();
+    }
+
+    public function test_backup_round_trip_preserves_new_ocr_candidates_and_preferred_values(): void
+    {
+        $candidates = [
+            'provider' => ['標本診療所'], 'patient' => ['合成花子'], 'amount' => [1200],
+            'date' => ['2026-03-05', '2026-03-01'], 'category' => ['treatment'],
+            'preferred_date' => '2026-03-05', 'preferred_category' => 'treatment',
+        ];
+        ReceiptDraft::query()->ownedBy($this->alice)->sole()->forceFill(['candidates' => $candidates])->save();
+
+        $bytes = $this->backupBytes($this->alice);
+        $this->wipe($this->alice);
+        $this->restoreOf($bytes);
+
+        $restored = ReceiptDraft::query()->ownedBy($this->alice)->sole()->candidates;
+        $this->assertSame($candidates, $restored);
     }
 
     public function test_restoring_twice_adds_nothing_the_second_time(): void

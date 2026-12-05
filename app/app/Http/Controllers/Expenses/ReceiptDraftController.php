@@ -93,6 +93,9 @@ final class ReceiptDraftController
         return response()->json([
             'state' => $result->state->value,
             'label' => $result->state->label(),
+            'found' => $result->state === DraftState::Completed
+                ? count(array_filter(array_intersect_key($result->candidates ?? [], array_flip(['provider', 'patient', 'date', 'amount', 'category']))))
+                : null,
             'reason' => $result->failureMessage(),
         ]);
     }
@@ -104,9 +107,11 @@ final class ReceiptDraftController
         $expense = $model->medicalExpense;
 
         $suggestions = $this->review->suggestions($user, $model, $expense);
+        $newProvider = $request->session()->get('ocr_new_provider');
+        $providerId = ($newProvider['draft_id'] ?? null) === $model->getKey() ? $newProvider['provider_id'] : null;
         $effective = [
             'family_member_id' => $expense->family_member_id ?? $suggestions['prefill']['family_member_id'],
-            'medical_provider_id' => $expense->medical_provider_id ?? $suggestions['prefill']['medical_provider_id'],
+            'medical_provider_id' => $expense->medical_provider_id ?? $providerId ?? $suggestions['prefill']['medical_provider_id'],
             'paid_on' => $expense->paid_on?->format('Y-m-d') ?? $suggestions['prefill']['paid_on'],
             'paid_amount' => $expense->paid_amount ?? $suggestions['prefill']['paid_amount'],
         ];

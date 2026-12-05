@@ -27,9 +27,11 @@ Chromeで [医療費集計ノート](http://localhost:18724) を開きます。�
 
 ### 撮影・日本語OCR
 
-「領収書の取り込み」で背面カメラまたは写真ライブラリを選びます。初期設定では一度に10枚までで、画像ごとに下書きを作成します。下書きには、専用Docker内のTesseractで読み取った医療機関、氏名、支払日、支払額の候補が表示されます。
+「領収書の取り込み」で背面カメラまたは写真ライブラリを選びます。一度に取り込める枚数の初期値は10枚で、画像ごとに下書きを作成します。専用Docker内のTesseractが医療機関、氏名、支払日、支払額、医療費区分の候補を抽出します。氏名は家族の表示名・Excel用名称と照合します。
 
-「内容を確認する」で画像と入力値を照合し、必要に応じて修正します。「下書きとして保存」で中断でき、「確認して確定」で記録を登録します。読み取りが完了しなかった場合は、下書きから再試行するか、画像を見ながら入力してください。登録後は同じ画面から続けて撮影できます。
+「内容を確認する」で抽出件数と要確認の項目を確認します。プレビューを開くと画像を拡大できます。家族や医療機関を選び、日付・金額・区分を修正できます。未登録の医療機関は候補名を確かめて追加できます。「読み取り直し」は保存済みの画像で再実行し、「画像の差し替え」は写真を撮り直したときに使います。次回に回すときは「下書きとして保存」、画像と照合できたら確認欄をチェックして「確認して確定」を押します。
+
+OCRはグレースケール画像と影・罫線を補正した画像を比較します。画像全体のほか、候補が欠ける場合は一部を切り出して再認識します。領収書の画像と文字認識はローカルのDockerで処理し、外部OCR APIは使用しません。
 
 ### ホーム画面への追加
 
@@ -86,12 +88,13 @@ MEDICAL_PORT=18725 APP_URL=http://localhost:18725 MEDICAL_DEMO_AUTH=true \
   docker compose --env-file .env.example -p medical-expense-acceptance up -d --build --wait
 docker compose -p medical-expense-acceptance exec -T php php artisan migrate --force --seed
 docker compose -p medical-expense-acceptance exec -T php vendor/bin/phpunit
+docker compose -p medical-expense-acceptance exec -T php php tests/ocr/benchmark.php
 docker compose -p medical-expense-acceptance exec -T php php tests/mysql/compensation-concurrency.php
-docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/mobile-layout.mjs
-docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/family-preview.mjs
-docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/excel-preview.mjs
-docker compose -p medical-expense-acceptance --profile acceptance run --rm browser
-docker compose -p medical-expense-acceptance --profile acceptance run --rm browser tests/pwa.mjs
+docker compose -p medical-expense-acceptance --profile acceptance run --rm --no-deps browser tests/mobile-layout.mjs
+docker compose -p medical-expense-acceptance --profile acceptance run --rm --no-deps browser tests/family-preview.mjs
+docker compose -p medical-expense-acceptance --profile acceptance run --rm --no-deps browser tests/excel-preview.mjs
+docker compose -p medical-expense-acceptance --profile acceptance run --rm --no-deps browser
+docker compose -p medical-expense-acceptance --profile acceptance run --rm --no-deps browser tests/pwa.mjs
 ```
 
 Excel原本の構造と再計算は、合成データで確認できます。出力は作業用の一時ファイルです。再計算の期待値は対象7,000円と適用補填3,000円です。

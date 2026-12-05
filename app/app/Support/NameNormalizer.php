@@ -37,6 +37,14 @@ final class NameNormalizer
         return mb_strtolower($value, 'UTF-8');
     }
 
+    /** OCR と登録済みマスタを照合するための、法人格を除いた施設名。 */
+    public static function facility(string $value): string
+    {
+        $name = self::normalize($value);
+
+        return preg_replace('/\A(?:医療)?法人(?:社団|財団)?(?:[^()]{1,24}?(?:会|法人))?[()・]*/u', '', $name) ?? $name;
+    }
+
     /** LIKE のワイルドカードをエスケープした部分一致パターン（ESCAPE '!' と併用）。 */
     public static function containsPattern(string $normalized): string
     {

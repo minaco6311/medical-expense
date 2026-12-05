@@ -59,6 +59,7 @@ abstract class DraftTestCase extends ReceiptTestCase
 
         config([
             'receipts.ocr.prlimit' => '',
+            'receipts.ocr.high_accuracy_models' => null,
             'receipts.ocr.convert' => $bin.'/convert',
             'receipts.ocr.tesseract' => $bin.'/tesseract',
             'receipts.ocr.temp_root' => $tmp,

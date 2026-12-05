@@ -254,13 +254,15 @@ final class BackupPayload
         return count(array_unique($value)) === count($value) ? $value : null;
     }
 
-    /** @return array<string, list<string|int>>|null */
+    /** @return array<string, list<string|int>|string>|null */
     private static function candidates(mixed $value): ?array
     {
-        if (! is_array($value) || array_is_list($value) || array_diff(array_keys($value), ['provider', 'patient', 'date', 'amount']) !== []) {
+        $preferredFields = ['preferred_date' => 'date', 'preferred_category' => 'category'];
+        $fields = ['provider', 'patient', 'date', 'amount', 'category', ...array_keys($preferredFields)];
+        if (! is_array($value) || array_is_list($value) || array_diff(array_keys($value), $fields) !== []) {
             return null;
         }
-        foreach ($value as $list) {
+        foreach (array_diff_key($value, $preferredFields) as $list) {
             if (! is_array($list) || ! array_is_list($list) || count($list) > 50) {
                 return null;
             }
@@ -269,6 +271,20 @@ final class BackupPayload
                     return null;
                 }
             }
+        }
+
+        $categories = $value['category'] ?? [];
+        if ($categories !== [] && self::categories($categories) === null) {
+            return null;
+        }
+        foreach ($preferredFields as $field => $list) {
+            if (array_key_exists($field, $value)
+                && (! is_string($value[$field]) || ! in_array($value[$field], $value[$list] ?? [], true))) {
+                return null;
+            }
+        }
+        if (isset($value['preferred_date']) && ! self::validDate($value['preferred_date'])) {
+            return null;
         }
 
         return $value;

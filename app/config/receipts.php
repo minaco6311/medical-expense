@@ -28,6 +28,7 @@ return [
         'tesseract' => env('OCR_TESSERACT', '/usr/bin/tesseract'),
         'languages' => env('OCR_LANGUAGES', 'jpn+eng'),
         'psm' => (int) env('OCR_PSM', 6),
+        'high_accuracy_models' => env('OCR_HIGH_ACCURACY_MODELS', '/usr/local/share/tessdata-best'),
 
         // 1 コマンドごとの制限（秒・バイト）。
         'convert_timeout' => (int) env('OCR_CONVERT_TIMEOUT', 30),

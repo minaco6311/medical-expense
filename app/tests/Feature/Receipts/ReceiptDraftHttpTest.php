@@ -152,6 +152,38 @@ class ReceiptDraftHttpTest extends DraftTestCase
             ->assertSee('一致する登録がありません');
     }
 
+    public function test_matches_excel_name_and_corporate_prefix_without_matching_partial_patient_names(): void
+    {
+        $this->fakeOcr($this->printText("患者氏名 | 見本 アキ 様\n標本歯科医院\n保険診療"));
+        $match = $this->alice->familyMembers()->create(['name' => '合成家族', 'excel_name' => '見本　アキ', 'color' => '#333333']);
+        $this->alice->familyMembers()->create(['name' => '見本', 'color' => '#333333']);
+        $provider = $this->alice->medicalProviders()->create(['name' => '医療法人社団 見本会　標本歯科医院', 'type' => 'hospital']);
+        $draft = $this->oneDraft();
+
+        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertOk()
+            ->assertSee('value="'.$match->id.'" selected', false)
+            ->assertSee('value="'.$provider->id.'" selected', false)
+            ->assertSee('value="treatment" checked', false);
+    }
+
+    public function test_uses_the_provider_candidate_only_after_confirmed_master_creation(): void
+    {
+        $this->fakeOcr($this->printText('見本眼科医院'));
+        $draft = $this->oneDraft();
+        $url = route('medical-providers.create', ['receipt_draft' => $draft->id]);
+
+        $this->actingAs($this->bob)->get($url)->assertNotFound();
+        $this->actingAs($this->alice)->get($url)->assertOk()->assertSee('value="見本眼科医院"', false);
+        $this->assertFalse($this->alice->medicalProviders()->where('name', '見本眼科医院')->exists());
+        $this->post(route('medical-providers.store'), [
+            'receipt_draft' => $draft->id, 'name' => '修正済み眼科医院', 'type' => 'hospital',
+        ])->assertRedirect(route('drafts.show', $draft));
+        $provider = $this->alice->medicalProviders()->where('name', '修正済み眼科医院')->sole();
+        $this->get(route('drafts.show', $draft))->assertSee('value="'.$provider->id.'" selected', false);
+        $this->assertTrue($this->expenseOf($draft)->isDraft());
+    }
+
     public function test_failed_ocr_shows_the_reason_and_allows_manual_entry_and_confirmation(): void
     {
         $this->fakeOcr('exit 3');
@@ -160,7 +192,7 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->actingAs($this->alice)->get(route('drafts.show', $draft))
             ->assertSee('読み取りに失敗しました')
             ->assertSee('手入力で登録できます')
-            ->assertSee('読み取りをやり直す');
+            ->assertSee('読み取り直し');
 
         $this->confirm($draft, ['paid_amount' => '5000'])->assertRedirect(route('drafts.index'));
         $this->assertSame(5000, $this->expenseOf($draft)->paid_amount);

@@ -16,14 +16,19 @@ use Throwable;
  *   パスやコマンドに利用者の入力（ファイル名・本文など）は一切使わない。ディレクトリは必ず削除する。
  * - ImageMagick と Tesseract は Symfony Process の argv 配列（シェルを使わない）で、prlimit の
  *   CPU・メモリ・ファイルサイズ上限と実行時間の制限を付けて動かす。
- * - 前処理: 向き補正 → 縮小（長辺 3000px まで）→ 白背景 → グレースケール → 明暗自動補正 → 傾き補正（-deskew 40%）。
+ * - グレースケール画像と、影・罫線を補正した画像を別々に認識する。
  * - 画像・OCR 本文は logs に出さない。失敗は OcrFailed の理由コードだけで伝える。
  */
 class OcrEngine
 {
+    private const TOTAL_TIMEOUT = 85;
+
     private const FORMATS = ['jpg' => 'jpeg', 'png' => 'png', 'webp' => 'webp'];
 
-    public function __construct(private readonly ReceiptStorage $storage) {}
+    public function __construct(
+        private readonly ReceiptStorage $storage,
+        private readonly ReceiptTextParser $parser = new ReceiptTextParser,
+    ) {}
 
     /** @throws OcrFailed */
     public function recognize(Receipt $receipt): string
@@ -39,6 +44,7 @@ class OcrEngine
             throw new OcrFailed('storage');
         }
 
+        $deadline = hrtime(true) + self::TOTAL_TIMEOUT * 1_000_000_000;
         $dir = $this->makeTempDir();
         try {
             $input = $dir.'/input.'.$extension;
@@ -54,14 +60,129 @@ class OcrEngine
             }
 
             $prepared = $this->correctRotation($output, $dir);
-            $text = $this->run($this->tesseractCommand($prepared), $dir, (int) config('receipts.ocr.tesseract_timeout'), true);
+            $text = $this->read($prepared, $dir, $deadline, (int) config('receipts.ocr.psm'));
+            $modelDir = config('receipts.ocr.high_accuracy_models');
+            if (is_string($modelDir) && is_file($modelDir.'/jpn.traineddata')) {
+                $text = $this->readAdditionalPasses($prepared, $dir, $deadline, $modelDir, $text);
+            }
+
+            return mb_check_encoding($text, 'UTF-8') ? $text : mb_scrub($text, 'UTF-8');
         } finally {
             $this->removeDir($dir);
         }
+    }
 
-        $text = substr($text, 0, (int) config('receipts.ocr.max_output_bytes'));
+    private function readAdditionalPasses(string $prepared, string $dir, int $deadline, string $models, string $text): string
+    {
+        $alternate = null;
+        try {
+            $alternate = $this->prepareTable($prepared, $dir, $deadline);
+            $table = $this->read($alternate, $dir, $deadline, 11, $models, true);
+            $text = TesseractRows::fromTsv($table)."\f".$text;
+        } catch (OcrFailed) {
+            // 補助パスで時間切れになっても、先に得られた結果を利用する。
+        }
 
-        return mb_check_encoding($text, 'UTF-8') ? $text : mb_scrub($text, 'UTF-8');
+        $candidates = $this->parser->parse($text);
+        foreach (['provider', 'patient', 'date', 'amount'] as $field) {
+            if (count($candidates[$field]) === 1) {
+                continue;
+            }
+            try {
+                // 罫線除去や強調で文字が欠けた場合に備え、グレースケールでも疎な文字を読む。
+                $raw = $this->read($prepared, $dir, $deadline, 11, $models, true);
+                $text = TesseractRows::fromTsv($raw)."\f".$text;
+            } catch (OcrFailed) {
+                // 先に得られた候補は残す。
+            }
+            break;
+        }
+
+        if ($alternate !== null) {
+            $candidates = $this->parser->parse($text);
+            if ($candidates['amount'] === [] || $candidates['patient'] === []) {
+                $text = $this->readRegion($alternate, 'Center', $dir, $deadline, $models, $text);
+            }
+            if ($this->parser->parse($text)['patient'] === []) {
+                $text = $this->readRegion($alternate, 'North', $dir, $deadline, $models, $text);
+            }
+        }
+
+        return $text;
+    }
+
+    private function readRegion(string $image, string $position, string $dir, int $deadline, string $models, string $text): string
+    {
+        try {
+            $crop = $dir.'/region.png';
+            $convert = $this->limited((string) config('receipts.ocr.convert'), [
+                '-limit', 'thread', '1', 'png:'.$image, '-gravity', $position,
+                '-crop', '100%x57%+0+0', '+repage', 'png:'.$crop,
+            ]);
+            $this->run($convert, $dir, $this->remaining($deadline, 8), false);
+
+            return $text."\f".$this->read($crop, $dir, $deadline, 6, $models);
+        } catch (OcrFailed) {
+            return $text;
+        }
+    }
+
+    private function prepareTable(string $prepared, string $dir, int $deadline): string
+    {
+        $flat = $dir.'/flat.png';
+        $mask = $dir.'/rules.png';
+        $output = $dir.'/table.png';
+        $convert = (string) config('receipts.ocr.convert');
+        $limits = ['-limit', 'memory', '512MiB', '-limit', 'map', '1GiB', '-limit', 'disk', '1GiB', '-limit', 'thread', '1'];
+        $stages = [
+            // 低解像度の照明マップで影を補正する。文字の画像自体は縮小しない。
+            ['png:'.$prepared, '-resize', '1850x1850<',
+                '(', '+clone', '-scale', '12.5%', '-blur', '0x3', '-resize', '800%', ')',
+                '-compose', 'DivideSrc', '-composite', '-level', '36%,98%', 'png:'.$flat],
+            // 長い水平・垂直の直線だけをマスクに拾う。
+            ['png:'.$flat, '-negate', '-threshold', '38%',
+                '(', '+clone', '-morphology', 'Open', 'Rectangle:110x1', ')',
+                '-morphology', 'Open', 'Rectangle:1x110', '-compose', 'Lighten', '-composite',
+                '-morphology', 'Dilate', 'Diamond:1', 'png:'.$mask],
+            ['png:'.$flat, 'png:'.$mask, '-compose', 'Lighten', '-composite',
+                '-compose', 'Over', '-bordercolor', 'white', '-border', '14', '-depth', '8', 'png:'.$output],
+        ];
+        foreach ($stages as $arguments) {
+            $this->run($this->limited($convert, [...$limits, ...$arguments]), $dir,
+                $this->remaining($deadline, (int) config('receipts.ocr.convert_timeout')), false);
+        }
+
+        return $output;
+    }
+
+    private function read(string $image, string $dir, int $deadline, int $psm, ?string $models = null, bool $tsv = false): string
+    {
+        $languages = (string) config('receipts.ocr.languages');
+        if (preg_match('/\A[a-z_]+(?:\+[a-z_]+)*\z/', $languages) !== 1) {
+            throw new OcrFailed('unavailable');
+        }
+
+        $arguments = [$image, 'stdout', '-l', $languages, '--oem', '1', '--psm', (string) $psm, '--dpi', '300'];
+        if ($models !== null) {
+            array_push($arguments, '--tessdata-dir', $models);
+        }
+        if ($tsv) {
+            array_push($arguments, '-c', 'tessedit_create_tsv=1');
+        }
+        $limit = $this->remaining($deadline, (int) config('receipts.ocr.tesseract_timeout'));
+
+        return substr($this->run($this->limited((string) config('receipts.ocr.tesseract'), $arguments), $dir, $limit, true),
+            0, (int) config('receipts.ocr.max_output_bytes') * ($tsv ? 4 : 1));
+    }
+
+    private function remaining(int $deadline, int $limit): int
+    {
+        $seconds = min($limit, (int) ceil(($deadline - hrtime(true)) / 1_000_000_000));
+        if ($seconds < 1) {
+            throw new OcrFailed('timeout');
+        }
+
+        return $seconds;
     }
 
     private function correctRotation(string $prepared, string $dir): string
@@ -110,19 +231,6 @@ class OcrEngine
             '+repage',
             '-depth', '8',
             $output,
-        ]);
-    }
-
-    /** @return list<string> */
-    private function tesseractCommand(string $prepared): array
-    {
-        $languages = (string) config('receipts.ocr.languages');
-        if (preg_match('/\A[a-z_]+(?:\+[a-z_]+)*\z/', $languages) !== 1) {
-            throw new OcrFailed('unavailable');
-        }
-
-        return $this->limited((string) config('receipts.ocr.tesseract'), [
-            $prepared, 'stdout', '-l', $languages, '--psm', (string) (int) config('receipts.ocr.psm'),
         ]);
     }
 

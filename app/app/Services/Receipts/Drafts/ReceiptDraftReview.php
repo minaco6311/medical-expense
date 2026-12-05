@@ -2,6 +2,7 @@
 
 namespace App\Services\Receipts\Drafts;
 
+use App\Enums\ExpenseCategory;
 use App\Enums\ExpenseStatus;
 use App\Enums\MedicalProviderType;
 use App\Models\FamilyMember;
@@ -14,7 +15,6 @@ use App\Services\Expenses\DuplicateExpenses;
 use App\Services\Expenses\ExpenseFormValidator;
 use App\Services\Expenses\ExpenseRecorder;
 use App\Support\NameNormalizer;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -34,53 +34,51 @@ final class ReceiptDraftReview
         private readonly DuplicateExpenses $duplicateExpenses,
     ) {}
 
-    /**
-     * @return array{
-     *     candidates: array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>},
-     *     families: list<FamilyMember>,
-     *     providers: list<MedicalProvider>,
-     *     prefill: array{family_member_id: int|null, medical_provider_id: int|null, paid_on: string|null, paid_amount: int|null},
-     *     missing: list<string>,
-     * }
-     */
     public function suggestions(User $owner, ReceiptDraft $draft, MedicalExpense $expense): array
     {
         $expense->loadMissing('receipt');
-        $raw = $draft->receipt_uuid === $expense->receipt?->uuid ? ($draft->candidates ?? []) : [];
+        $raw = $expense->receipt && $draft->receipt_uuid === $expense->receipt->uuid ? ($draft->candidates ?? []) : [];
         $candidates = [
             'provider' => array_values($raw['provider'] ?? []),
             'patient' => array_values($raw['patient'] ?? []),
             'date' => array_values($raw['date'] ?? []),
             'amount' => array_values(array_map('intval', $raw['amount'] ?? [])),
+            'category' => array_values(array_intersect($raw['category'] ?? [], ExpenseCategory::values())),
         ];
 
-        $families = $this->matches(FamilyMember::query()->ownedBy($owner)->active()->get()->all(), $candidates['patient']);
-        $providers = $this->matches(
-            MedicalProvider::query()->ownedBy($owner)->active()->where('type', '!=', MedicalProviderType::Transit->value)->get()->all(),
-            $candidates['provider'],
-        );
+        $familyMasters = FamilyMember::query()->ownedBy($owner)->active()->get()->all();
+        $familyKeys = array_map(NameNormalizer::normalize(...), $candidates['patient']);
+        $families = array_values(array_filter($familyMasters, fn (FamilyMember $member): bool =>
+            in_array($member->normalized_name, $familyKeys, true)
+            || ($member->excel_name && in_array(NameNormalizer::normalize($member->excel_name), $familyKeys, true))));
+
+        $providerMasters = MedicalProvider::query()->ownedBy($owner)->active()
+            ->where('type', '!=', MedicalProviderType::Transit->value)->get()->all();
+        [$providers, $possibleProviders] = $this->matchProviders($providerMasters, $candidates['provider']);
 
         $prefill = [
             'family_member_id' => count($families) === 1 ? (int) $families[0]->getKey() : null,
             'medical_provider_id' => count($providers) === 1 ? (int) $providers[0]->getKey() : null,
-            'paid_on' => $candidates['date'][0] ?? null,
-            'paid_amount' => $candidates['amount'][0] ?? null,
+            'paid_on' => $raw['preferred_date'] ?? (count($candidates['date']) === 1 ? $candidates['date'][0] : null),
+            'paid_amount' => count($candidates['amount']) === 1 ? $candidates['amount'][0] : null,
+            'categories' => isset($raw['preferred_category']) && in_array($raw['preferred_category'], $candidates['category'], true)
+                ? [$raw['preferred_category']] : [],
         ];
 
         $missing = [];
         foreach ([
-            'family_member_id' => '家族', 'medical_provider_id' => '医療機関', 'paid_on' => '通院日（支払日）', 'paid_amount' => '支払額',
+            'family_member_id' => '家族', 'medical_provider_id' => '医療機関', 'paid_on' => '通院日（支払日）', 'paid_amount' => '支払額', 'categories' => '医療費の区分',
         ] as $field => $label) {
             $current = match ($field) {
                 'paid_on' => $expense->paid_on?->format('Y-m-d'),
                 default => $expense->getAttribute($field),
             };
-            if ($current === null && $prefill[$field] === null) {
+            if (($current === null || $current === []) && ($prefill[$field] === null || $prefill[$field] === [])) {
                 $missing[] = $label;
             }
         }
 
-        return compact('candidates', 'families', 'providers', 'prefill', 'missing');
+        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'missing');
     }
 
     /**
@@ -122,37 +120,31 @@ final class ReceiptDraftReview
     }
 
     /**
-     * 正規化した名称で、候補に一致する・包含するマスタ。完全一致を先に並べる。
-     *
-     * @template T of Model
-     *
-     * @param  list<T>  $masters
+     * @param  list<MedicalProvider>  $masters
      * @param  list<string>  $candidates
-     * @return list<T>
+     * @return array{list<MedicalProvider>, list<MedicalProvider>}
      */
-    private function matches(array $masters, array $candidates): array
+    private function matchProviders(array $masters, array $candidates): array
     {
-        $exact = [];
+        $matches = [];
         $partial = [];
-
         foreach ($candidates as $candidate) {
-            $needle = NameNormalizer::normalize($candidate);
+            $needle = NameNormalizer::facility($candidate);
             if (mb_strlen($needle) < 2) {
                 continue;
             }
             foreach ($masters as $master) {
-                $name = (string) $master->getAttribute('normalized_name');
-                if ($name === '') {
-                    continue;
-                }
-                if ($name === $needle) {
-                    $exact[$master->getKey()] = $master;
-                } elseif (str_contains($name, $needle) || (mb_strlen($name) >= 3 && str_contains($needle, $name))) {
-                    $partial[$master->getKey()] = $master;
+                $name = NameNormalizer::facility($master->name);
+                $excel = NameNormalizer::facility($master->excel_name ?? '');
+                if ($needle === $name || $needle === $excel) {
+                    $matches[$master->id] = $master;
+                } elseif ($name !== '' && min(mb_strlen($name), mb_strlen($needle)) >= 3
+                    && (str_contains($name, $needle) || str_contains($needle, $name))) {
+                    $partial[$master->id] = $master;
                 }
             }
         }
 
-        return array_values($exact !== [] ? $exact : $partial);
+        return [array_values($matches), array_values(array_diff_key($partial, $matches))];
     }
 }

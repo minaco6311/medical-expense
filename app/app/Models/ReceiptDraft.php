@@ -20,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $ordinal
  * @property DraftState $state
  * @property string|null $receipt_uuid
- * @property array{provider?: list<string>, patient?: list<string>, date?: list<string>, amount?: list<int>}|null $candidates
+ * @property array{provider?: list<string>, patient?: list<string>, date?: list<string>, amount?: list<int>, category?: list<string>, preferred_date?: string, preferred_category?: string}|null $candidates
  * @property string|null $failure_code
  * @property int $attempts
  * @property string|null $claim_token

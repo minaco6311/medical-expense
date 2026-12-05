@@ -4,6 +4,7 @@ namespace Tests\Feature\Receipts;
 
 use App\Services\Receipts\Ocr\OcrEngine;
 use App\Services\Receipts\Ocr\ReceiptTextParser;
+use App\Support\NameNormalizer;
 
 final class OcrRotationTest extends ReceiptTestCase
 {
@@ -21,7 +22,7 @@ final class OcrRotationTest extends ReceiptTestCase
         $candidates = app(ReceiptTextParser::class)->parse($recognized);
 
         $this->assertContains('標本中央病院', $candidates['provider']);
-        $this->assertContains('テスト ハナコ', $candidates['patient']);
+        $this->assertContains(NameNormalizer::normalize('テスト ハナコ'), array_map(NameNormalizer::normalize(...), $candidates['patient']));
         $this->assertContains('2024-02-29', $candidates['date']);
         $this->assertSame([3600], $candidates['amount']);
     }

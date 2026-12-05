@@ -2,18 +2,12 @@
 
 namespace App\Services\Receipts\Ocr;
 
+use App\Enums\ExpenseCategory;
 use App\Models\CalendarYear;
 use App\Support\NameNormalizer;
 use Normalizer;
 
-/**
- * OCR 本文から、医療機関・氏名・支払日・支払額の「候補」を取り出す純粋な変換（保存・ログなし）。
- *
- * - 候補はあくまで候補。確定は利用者が画像と見比べて行う。
- * - 支払額は「お支払額・請求額・窓口負担額」などの見出しの金額だけ。点数・総医療費・預り金・釣銭の行は除く。
- * - 日付は和暦（令和・平成・昭和、R6.2.29 形式）と西暦に対応し、存在しない日付（令和 5 年 2 月 29 日など）は捨てる。
- * - Tesseract は日本語を 1 文字ずつ空白で区切って返すことがあるため、1 文字トークンばかりの行は空白を詰める。
- */
+/** OCR 本文から確認用の候補だけを抽出する。本文の保存やログ出力は行わない。 */
 final class ReceiptTextParser
 {
     private const WORD = '\p{Han}\p{Hiragana}\p{Katakana}ー々・A-Za-z0-9';
@@ -22,26 +16,87 @@ final class ReceiptTextParser
 
     private const EXCLUDED_LABEL = '保険点数|合計点数|総点数|点数|総医療費|医療費総額|お?預(?:か)?り金|お?預(?:か)?り|お釣り|お釣|おつり|釣り銭|釣銭|つり銭|お返し';
 
-    private const PAYABLE_LABEL = 'お?支払い?(?:金額|額|金)|ご?請求(?:金額|額)|窓口(?:負担|支払)(?:金額|額)?|(?:患者|自己|本人)負担(?:金額|額|金)|領収(?:金額|額)|今回(?:の)?(?:お)?支払(?:金額|額)?';
+    private const PAID_LABEL = '領収(?:金額合計|額合計|金額|額)|(?:今回(?:の)?)?お?支払[い]?(?:金額|額|金)|合計領収(?:金額|額)';
+
+    private const PAYABLE_LABEL = '合計金額|合計額|ご?請求(?:金額|額)|窓口(?:負担|支払)(?:金額|額)?|(?:患者|自己|本人)負担(?:金額|額|金)';
+
+    private const DATE_LABEL = '支払[い]?日|領収日|会計日|発行日|診療日|受診日';
+
+    private const SEPARATOR = '[\s:|=]*';
 
     private const NAME_LABEL = '患者氏名|患者名|氏名|お名前|名前';
 
-    /**
-     * @return array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>}
-     */
+    /** @return array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>, category: list<string>, preferred_date?: string, preferred_category?: string} */
     public function parse(string $text): array
     {
-        $lines = $this->lines($text);
+        $ranked = array_fill_keys(['provider', 'patient', 'date', 'amount', 'category'], []);
 
-        return [
-            'provider' => $this->providers($lines),
-            'patient' => $this->patients($lines),
-            'date' => $this->dates($lines),
-            'amount' => $this->amounts($lines),
-        ];
+        // 各パスは独立して評価し、別々のパスの行をつないで値を作らない。
+        foreach (explode("\f", $text) as $pass) {
+            $lines = $this->lines($pass);
+            $passCandidates = [
+                'provider' => $this->providers($lines),
+                'patient' => $this->patients($lines),
+                'date' => $this->dates($lines),
+                'amount' => $this->amounts($lines),
+                'category' => $this->categories($lines),
+            ];
+            foreach ($passCandidates as $field => $candidates) {
+                $seen = [];
+                foreach ($candidates as [$value, $priority]) {
+                    $key = NameNormalizer::normalize((string) $value);
+                    if ($key === '') {
+                        continue;
+                    }
+                    $seen[$key] = max($seen[$key] ?? 0, $priority);
+                    $ranked[$field][$key] ??= ['value' => $value, 'priority' => 0, 'passes' => 0];
+                }
+                foreach ($seen as $key => $priority) {
+                    $ranked[$field][$key]['priority'] = max($ranked[$field][$key]['priority'], $priority);
+                    $ranked[$field][$key]['passes']++;
+                }
+            }
+        }
+
+        $preferred = [];
+        foreach ($ranked as $field => $entries) {
+            $entries = array_values($entries);
+            if ($field === 'provider') {
+                // 法人名や他の列が混ざったときの短い名称は、別の認識パスでも一致した場合だけ採る。
+                $entries = array_values(array_filter($entries, fn (array $entry): bool =>
+                    $entry['priority'] !== 2 || $entry['passes'] > 1));
+                foreach ($entries as &$entry) {
+                    if ($entry['priority'] === 2) {
+                        $entry['priority'] = 3;
+                    }
+                }
+                unset($entry);
+            }
+            usort($entries, fn (array $left, array $right): int =>
+                [$right['priority'], $right['passes']] <=> [$left['priority'], $left['passes']]);
+            if (in_array($field, ['amount', 'category'], true) && $entries !== []) {
+                // 領収額・支払額があれば下位の総計や請求額は候補に混ぜない。
+                $entries = array_filter($entries, fn (array $entry): bool => $entry['priority'] === $entries[0]['priority']);
+            }
+            if ($field === 'date' && isset($entries[0])
+                && (! isset($entries[1]) || $entries[0]['priority'] > $entries[1]['priority'])) {
+                $preferred['preferred_date'] = $entries[0]['value'];
+            }
+            if ($field === 'category' && count($entries) === 1 && reset($entries)['priority'] >= 3) {
+                $preferred['preferred_category'] = reset($entries)['value'];
+            }
+            $values = array_column($entries, 'value');
+            if ($field === 'provider') {
+                $values = array_values(array_filter($values, fn (string $name): bool =>
+                    ! str_ends_with($name, '歯科') || ! in_array($name.'医院', $values, true)));
+            }
+            $ranked[$field] = array_slice($values, 0, 5);
+        }
+
+        return $ranked + $preferred;
     }
 
-    /** @param array<string, list<mixed>> $candidates */
+    /** @param array<string, mixed> $candidates */
     public static function isEmpty(array $candidates): bool
     {
         foreach (['provider', 'patient', 'date', 'amount'] as $key) {
@@ -62,7 +117,10 @@ final class ReceiptTextParser
         $lines = [];
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
             $normalized = Normalizer::normalize($line, Normalizer::FORM_KC);
-            $line = $this->despace(trim(is_string($normalized) ? $normalized : $line));
+            $line = is_string($normalized) ? $normalized : $line;
+            $line = preg_replace('/[｜│┃¦]+/u', '|', $line) ?? $line;
+            $line = preg_replace('/[ \t]{3,}/u', ' | ', trim($line)) ?? $line;
+            $line = NameNormalizer::clean($line);
             if ($line !== '') {
                 $lines[] = $line;
             }
@@ -71,108 +129,135 @@ final class ReceiptTextParser
         return $lines;
     }
 
-    /** 1 文字トークンが大半の行（文字ごとに区切られた OCR 結果）は空白を詰める。 */
-    private function despace(string $line): string
-    {
-        $tokens = preg_split('/\s+/u', $line) ?: [];
-        if (count($tokens) < 3) {
-            return preg_replace('/\s+/u', ' ', $line) ?? $line;
-        }
-
-        $single = count(array_filter($tokens, fn (string $t): bool => mb_strlen($t) === 1));
-        if ($single / count($tokens) >= 0.7) {
-            return implode('', $tokens);
-        }
-
-        return implode(' ', $tokens);
-    }
-
-    // ---- 医療機関 -------------------------------------------------------------------------
-
-    /** @param list<string> $lines @return list<string> */
+    /** @param list<string> $lines @return list<array{string, int}> */
     private function providers(array $lines): array
     {
-        $word = self::WORD;
-        $pattern = '/(?<!['.$word.'])(['.$word.']{1,24}?(?:'.self::PROVIDER_SUFFIX.'))/u';
         $found = [];
-
         foreach ($lines as $line) {
-            if (preg_match_all($pattern, $line, $m) < 1) {
-                continue;
-            }
-            foreach ($m[1] as $name) {
-                $name = preg_replace('/\A(?:医療機関名?|病院名|医院名|施設名|機関名|領収書|領収証)/u', '', $name) ?? $name;
-                if (mb_strlen($name) >= 3) {
-                    $found[] = $name;
+            foreach (explode('|', $line) as $cell) {
+                $cell = trim($cell);
+                // 法人名が独立して記載されていれば、施設の名称部分を採る。
+                $cell = preg_replace('/^医療法人(?:社団|財団)?\s*[^\s:()]+(?:会|法人)[\s:()]+/u', '', $cell) ?? $cell;
+                $compact = preg_replace('/\s+/u', '', $cell) ?? $cell;
+                $compact = preg_replace('/\A(?:保険医療機関|医療機関名?|病院名|医院名|施設名|機関名|発行者|領収書|領収証)[:=]?/u', '', $compact) ?? $compact;
+                $compact = preg_replace('/\A(?:[\p{Han}]{0,2})法人(?:社団|財団)(?:[^()]{1,24}?(?:会|法人))?[()・]*|\A医療法人(?:[^()]{1,24}?(?:会|法人))?[()・]*/u', '', $compact) ?? $compact;
+                // 末尾の長い候補を優先する。「歯科医院」の途中で「歯科」に切らない。
+                if (preg_match('/(?<!['.self::WORD.'])(['.self::WORD.']{1,45}(?:'.self::PROVIDER_SUFFIX.'))/u', $compact, $m) !== 1) {
+                    continue;
+                }
+                $name = $m[1];
+                if (! $this->namedFacility($name)) {
+                    continue;
+                }
+                $priority = str_ends_with($name, '歯科') ? 1 : 3;
+                if ($priority === 3 && preg_match('/医療機関名|施設名/u', $cell)) {
+                    $priority = 4;
+                }
+                $found[] = [$name, $priority];
+
+                $alias = preg_replace(
+                    '/\A(?:(?:\p{Han}\s*){0,2}法\s*人\s*(?:社\s*団|財\s*団)\s+[^\s:()]+\s+|(?:[A-Za-z]{1,8}\s+){1,3})(?=[\p{Han}\p{Hiragana}\p{Katakana}])/u',
+                    '',
+                    $cell,
+                ) ?? $cell;
+                if ($alias !== $cell) {
+                    $alias = preg_replace('/\s+/u', '', $alias) ?? $alias;
+                    if ($alias !== $name && $this->namedFacility($alias)
+                        && preg_match('/\A['.self::WORD.']{1,45}(?:'.self::PROVIDER_SUFFIX.')\z/u', $alias)) {
+                        $found[] = [$alias, 2];
+                    }
                 }
             }
         }
 
-        return $this->unique($found);
+        return $found;
     }
 
-    // ---- 氏名 -----------------------------------------------------------------------------
+    private function namedFacility(string $name): bool
+    {
+        return ! in_array($name, ['医療機関', '保険薬局', '調剤薬局', '歯科医院', '歯科診療所'], true);
+    }
 
-    /** @param list<string> $lines @return list<string> */
+    /** @param list<string> $lines @return list<array{string, int}> */
     private function patients(array $lines): array
     {
         $word = '\p{Han}\p{Hiragana}\p{Katakana}ー々A-Za-z';
         $found = [];
-
-        foreach ($lines as $line) {
-            if (preg_match('/(?:'.self::NAME_LABEL.')\s*[:：]?\s*(['.$word.']['.$word.' ]{0,29})/u', $line, $m) === 1) {
-                $found[] = $m[1];
-            } elseif (preg_match('/\A(['.$word.']['.$word.' ]{1,29}?)\s*[様殿]\z/u', $line, $m) === 1) {
-                $found[] = $m[1];
+        foreach ($this->withFollowingValue($lines, self::NAME_LABEL) as $line) {
+            // 「氏 名」のように分断された見出しだけを詰め、氏名中の空白は残す。
+            $line = $this->joinLabels($line, self::NAME_LABEL);
+            $label = preg_match('/(?:'.self::NAME_LABEL.')'.self::SEPARATOR.'/u', $line, $m, PREG_OFFSET_CAPTURE);
+            $value = $label ? substr($line, $m[0][1] + strlen($m[0][0])) : $line;
+            if ($label) {
+                $value = preg_replace('/\A[・。._\s|:]+/u', '', $value) ?? $value;
+            }
+            if (! $label && str_contains($line, '|')) {
+                foreach (explode('|', $line) as $cell) {
+                    if (preg_match('/[様殿]\s*$/u', $cell)) {
+                        $value = $cell;
+                        break;
+                    }
+                }
+            }
+            $honorific = preg_match('/[様殿](?![\p{Han}\p{Hiragana}\p{Katakana}])/u', $value) === 1;
+            $value = preg_split('/[様殿](?![\p{Han}\p{Hiragana}\p{Katakana}])|患者(?:番号|ID)|診察券|領収書番号|'.self::DATE_LABEL.'|生年月日|[|:\d]/u', $value, 2)[0] ?? '';
+            $name = NameNormalizer::clean($value);
+            if (! $label && ! $honorific) {
+                continue;
+            }
+            if (preg_match('/\A['.$word.']['.$word.' ]{1,39}\z/u', $name)
+                && ! preg_match('/'.self::NAME_LABEL.'|領収書|番号|医療機関|院長|担当医|発行者|'.self::PROVIDER_SUFFIX.'/u', $name)) {
+                $priority = ($label ? 3 : 1) + (int) $honorific;
+                if (preg_match('/[\p{Han}\p{Hiragana}\p{Katakana}]/u', $name)) {
+                    // 列の端が英字として混ざることがある。日英混在の候補は残し、他パスとの一致を優先する。
+                    $priority += preg_match('/[A-Za-z]/', $name) ? -1 : 1;
+                }
+                $found[] = [$name, $priority];
             }
         }
 
-        $names = [];
-        foreach ($found as $name) {
-            $name = NameNormalizer::clean(preg_replace('/\s*[様殿]\z/u', '', $name) ?? $name);
-            if (mb_strlen(str_replace(' ', '', $name)) >= 2) {
-                $names[] = $name;
-            }
-        }
-
-        return $this->unique($names);
+        return $found;
     }
 
-    // ---- 日付 -----------------------------------------------------------------------------
-
-    /** @param list<string> $lines @return list<string> Y-m-d。支払日・領収日の行を先にする。 */
+    /** @param list<string> $lines @return list<array{string, int}> */
     private function dates(array $lines): array
     {
-        $priority = [];
-        $others = [];
-
-        foreach ($lines as $line) {
-            $found = [];
-            if (preg_match_all('/(令和|平成|昭和)\s*(元|\d{1,2})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日?/u', $line, $m, PREG_SET_ORDER)) {
-                foreach ($m as $x) {
-                    $found[] = $this->fromEra($x[1], $x[2] === '元' ? 1 : (int) $x[2], (int) $x[3], (int) $x[4]);
+        $found = [];
+        foreach ($this->withFollowingValue($lines, self::DATE_LABEL) as $line) {
+            $line = preg_replace('/[\s|]+/u', '', $line) ?? $line;
+            foreach (preg_split('/(?=(?:'.self::DATE_LABEL.'|生年月日|有効期限))/u', $line, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+                if (preg_match('/^(?:生年月日|有効期限)/u', $part)) {
+                    continue;
                 }
-            }
-            if (preg_match_all('/(?<![A-Za-z0-9])([RHS])\s*(\d{1,2})\s*[.\/]\s*(\d{1,2})\s*[.\/]\s*(\d{1,2})(?!\d)/u', $line, $m, PREG_SET_ORDER)) {
-                foreach ($m as $x) {
-                    $found[] = $this->fromEra(['R' => '令和', 'H' => '平成', 'S' => '昭和'][$x[1]], (int) $x[2], (int) $x[3], (int) $x[4]);
+                $priority = match (true) {
+                    preg_match('/^(?:支払[い]?日|領収日|会計日)/u', $part) === 1 => 4,
+                    str_starts_with($part, '発行日') => 3,
+                    preg_match('/^(?:診療日|受診日)/u', $part) === 1 => 2,
+                    default => 1,
+                };
+                $values = [];
+                if (preg_match_all('/(令和|平成|昭和)(元|\d{1,2})[年.\/\-](\d{1,2})[月.\/\-](\d{1,2})日?(?!\d)/u', $part, $m, PREG_SET_ORDER)) {
+                    foreach ($m as $x) {
+                        $values[] = $this->fromEra($x[1], $x[2] === '元' ? 1 : (int) $x[2], (int) $x[3], (int) $x[4]);
+                    }
                 }
-            }
-            if (preg_match_all('/(?<!\d)(\d{4})\s*(?:年|[\/\-.])\s*(\d{1,2})\s*(?:月|[\/\-.])\s*(\d{1,2})\s*日?(?!\d)/u', $line, $m, PREG_SET_ORDER)) {
-                foreach ($m as $x) {
-                    $found[] = $this->ymd((int) $x[1], (int) $x[2], (int) $x[3]);
+                if (preg_match_all('/(?<![A-Za-z0-9])([RHS])(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{1,2})(?!\d)/iu', $part, $m, PREG_SET_ORDER)) {
+                    foreach ($m as $x) {
+                        $values[] = $this->fromEra(['R' => '令和', 'H' => '平成', 'S' => '昭和'][strtoupper($x[1])], (int) $x[2], (int) $x[3], (int) $x[4]);
+                    }
                 }
-            }
-
-            $found = array_values(array_filter($found));
-            if (preg_match('/支払|領収|会計/u', $line) === 1) {
-                array_push($priority, ...$found);
-            } else {
-                array_push($others, ...$found);
+                if (preg_match_all('/(?<!\d)(\d{4})(?:年|[\/\-.])(\d{1,2})(?:月|[\/\-.])(\d{1,2})日?(?!\d)/u', $part, $m, PREG_SET_ORDER)) {
+                    foreach ($m as $x) {
+                        $values[] = $this->ymd((int) $x[1], (int) $x[2], (int) $x[3]);
+                    }
+                }
+                foreach (array_filter($values) as $value) {
+                    $found[] = [$value, $priority];
+                }
             }
         }
 
-        return $this->unique([...$priority, ...$others]);
+        return $found;
     }
 
     private function fromEra(string $era, int $year, int $month, int $day): ?string
@@ -202,23 +287,18 @@ final class ReceiptTextParser
         return sprintf('%04d-%02d-%02d', $year, $month, $day);
     }
 
-    // ---- 支払額 ---------------------------------------------------------------------------
-
-    /**
-     * 見出しと金額の組を順に拾い、点数・総医療費・預り金・釣銭の見出しの金額は捨てる。
-     *
-     * @param  list<string>  $lines
-     * @return list<int>
-     */
+    /** @param list<string> $lines @return list<array{int, int}> */
     private function amounts(array $lines): array
     {
-        $labels = self::EXCLUDED_LABEL.'|'.self::PAYABLE_LABEL;
-        $pattern = '/('.$labels.')\s*[:：]?\s*(?:\(円\)\s*)?(?:¥|金)?\s*(\d{1,3}(?:[,.]\d{3})+|\d+)(?![\d,.])/u';
-        $paid = [];
-        $other = [];
-
-        foreach ($lines as $line) {
-            if (preg_match_all($pattern, $line, $m, PREG_SET_ORDER) < 1) {
+        $paid = self::PAID_LABEL;
+        $labels = self::EXCLUDED_LABEL.'|'.$paid.'|'.self::PAYABLE_LABEL;
+        $pattern = '/('.$labels.')'.self::SEPARATOR.'(?:\(円\)\s*)?(?:[¥￥\\\\]|金)?\s*(\d{1,3}(?:[,.]\d{3})+|\d+)(?![\d,.\/\-])(?:\s*円)?(?!\s*(?:点|割|%))/u';
+        $found = [];
+        foreach ($this->withFollowingValue($lines, $paid.'|'.self::PAYABLE_LABEL) as $line) {
+            $line = preg_replace('/\s+/u', '', $line) ?? $line;
+            $line = preg_replace('/(領収|支払[い]?|負担)\|+(?=金額|額|金)/u', '$1', $line) ?? $line;
+            $line = preg_replace('/(領収(?:金額|額))\|+(?=合計)/u', '$1', $line) ?? $line;
+            if (! preg_match_all($pattern, $line, $m, PREG_SET_ORDER)) {
                 continue;
             }
             foreach ($m as $x) {
@@ -229,36 +309,61 @@ final class ReceiptTextParser
                 if ($amount > 999_999_999) {
                     continue;
                 }
-                if (preg_match('/支払|領収/u', $x[1]) === 1) {
-                    $paid[] = $amount;
-                } else {
-                    $other[] = $amount;
+                $found[] = [$amount, preg_match('/\A(?:'.$paid.')\z/u', $x[1]) ? 3 : 1];
+            }
+        }
+
+        return $found;
+    }
+
+    /** @param list<string> $lines @return list<array{string, int}> */
+    private function categories(array $lines): array
+    {
+        $found = [];
+        foreach ($lines as $line) {
+            $line = preg_replace('/\s+/u', '', $line) ?? $line;
+            $signals = [
+                ExpenseCategory::Care->value => '介護保険(?:サービス|利用料)|居宅(?:介護|サービス)|訪問介護|通所介護',
+                ExpenseCategory::Medicine->value => '調剤(?:料|報酬|明細|基本料|技術料|[・･]医薬品)|薬剤料|医薬品(?:購入|代|費)|処方薬',
+                ExpenseCategory::Treatment->value => '診療[・･]治療|歯科診療|診療報酬|(?:初|再)診料|治療費|診療費|(?:保険|診療|総)点数|保険診療',
+                ExpenseCategory::Other->value => 'その他の医療費|医療用(?:器具|装具)|治療用装具',
+            ];
+            foreach ($signals as $category => $pattern) {
+                if (preg_match('/'.$pattern.'/u', $line)) {
+                    $found[] = [$category, str_contains($line, '点数') ? 1 : 3];
                 }
             }
         }
+        $strong = array_filter($found, fn (array $entry): bool => $entry[1] === 3);
 
-        return array_values(array_unique($paid === [] ? $other : $paid));
+        return array_values($strong !== [] ? $strong : $found);
     }
 
-    /**
-     * @param  list<string|null>  $values
-     * @return list<string>
-     */
-    private function unique(array $values): array
+    /** Separate table rows can contain a label followed by a standalone value in the next OCR line. */
+    private function withFollowingValue(array $lines, string $labels): array
     {
-        $seen = [];
-        $result = [];
-        foreach ($values as $value) {
-            if ($value === null) {
-                continue;
-            }
-            $key = NameNormalizer::normalize($value);
-            if ($key !== '' && ! isset($seen[$key])) {
-                $seen[$key] = true;
-                $result[] = $value;
+        $joined = [];
+        foreach ($lines as $i => $line) {
+            $joined[] = $line;
+            $label = $labels === self::NAME_LABEL ? $this->joinLabels($line, $labels) : (preg_replace('/\s+/u', '', $line) ?? $line);
+            $next = $lines[$i + 1] ?? '';
+            if ($next !== '' && preg_match('/\A(?:'.$labels.')'.self::SEPARATOR.'\z/u', $label)) {
+                $joined[] = $label.' | '.$next;
             }
         }
 
-        return $result;
+        return $joined;
+    }
+
+    private function joinLabels(string $line, string $labels): string
+    {
+        $pattern = implode('|', array_map(
+            fn (string $label): string => preg_match('/\A\p{Han}+\z/u', $label)
+                ? implode('\\s*', mb_str_split($label))
+                : $label,
+            explode('|', $labels),
+        ));
+
+        return preg_replace_callback('/'.$pattern.'/u', fn (array $m): string => str_replace(' ', '', $m[0]), $line) ?? $line;
     }
 }

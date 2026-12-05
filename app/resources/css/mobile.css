@@ -137,3 +137,26 @@
         font-size: .8rem;
     }
 }
+
+.receipt-review { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; }
+.receipt-review-main { min-width: 0; display: grid; gap: .8rem; }
+.receipt-review-image { align-self: start; }
+.receipt-review h2 { margin-top: 0; }
+.receipt-preview { display: flex; align-items: center; gap: .75rem; min-height: 44px; }
+.receipt-preview img { display: block; max-width: 100%; width: 7rem; height: 5rem; object-fit: contain; background: var(--page); border-radius: .5rem; }
+.receipt-image-actions { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .65rem; margin-top: .55rem; }
+.receipt-image-actions form { margin: 0; }
+.receipt-image-actions details, .receipt-review-details { min-width: 0; max-width: 100%; }
+.receipt-review summary { min-height: 44px; padding-block: .65rem; cursor: pointer; color: var(--ink); }
+.receipt-image-actions details[open] { flex-basis: 100%; }
+.receipt-candidates { display: grid; gap: .4rem; margin: .6rem 0 0; }
+.receipt-candidates > div { display: grid; grid-template-columns: minmax(0, 8.5rem) minmax(0, 1fr); gap: .5rem; }
+.receipt-candidates dd { margin: 0; overflow-wrap: anywhere; }
+.receipt-check { color: #804019; font-weight: 650; }
+.receipt-payment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; }
+
+@media (min-width: 800px) {
+    .receipt-review { grid-template-columns: minmax(15rem, .75fr) minmax(0, 1.7fr); }
+    .receipt-preview { flex-direction: column; align-items: flex-start; }
+    .receipt-preview img { width: 100%; height: clamp(9rem, 22vw, 17rem); }
+}

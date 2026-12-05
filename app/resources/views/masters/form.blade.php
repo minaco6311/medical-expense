@@ -6,6 +6,9 @@
 <x-layout :title="$label.($editing ? 'の編集' : 'の追加')">
     <h1>{{ $label }}{{ $editing ? 'の編集' : 'の追加' }}</h1>
 
+    @isset($receiptDraft)
+        <p><a href="{{ route('drafts.show', $receiptDraft) }}">領収書の確認へ戻る</a></p>
+    @endisset
     <p><a href="{{ route($prefix.'.index') }}">{{ $label }}の一覧へ戻る</a></p>
 
     @if ($editing && $record->isArchived())
@@ -27,6 +30,9 @@
           data-duplicate-check="{{ route($prefix.'.candidates') }}"
           @if ($editing) data-current-id="{{ $record->getKey() }}" @endif>
         @csrf
+        @isset($receiptDraft)
+            <input type="hidden" name="receipt_draft" value="{{ $receiptDraft->id }}">
+        @endisset
         @if ($editing)
             @method('PUT')
         @endif

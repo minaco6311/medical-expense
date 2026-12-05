@@ -24,6 +24,8 @@ COPY app/ ./
 RUN npm run build
 
 FROM runtime AS app
+ADD --chmod=644 --checksum=sha256:36bdf9ac823f5911e624c30d0553e890b8abc7c31a65b3ef14da943658c40b79 https://raw.githubusercontent.com/tesseract-ocr/tessdata_best/e12c65a915945e4c28e237a9b52bc4a8f39a0cec/jpn.traineddata /usr/local/share/tessdata-best/jpn.traineddata
+RUN ln -s /usr/share/tesseract-ocr/5/tessdata/eng.traineddata /usr/local/share/tessdata-best/eng.traineddata
 COPY --chown=root:www-data app/ ./
 RUN chmod -R a+rX /app \
     && mkdir -p bootstrap/cache \
