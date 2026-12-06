@@ -1,6 +1,6 @@
 # 医療費集計ノート（医療費控除用）
 
-家族の医療費を暦年ごとに管理し、確定申告の準備に使うローカルアプリです。領収書を撮影・取り込み、日本語OCRで入力を補助します。医療費・交通費と補填を集計し、国税庁の医療費集計フォームに出力できます。
+家族の医療費を暦年ごとに管理し、確定申告の準備に使うアプリです。ローカルのDockerとAWS（EC2・S3）で動きます。領収書を撮影・取り込み、日本語OCRで入力を補助します。医療費・交通費と補填を集計し、国税庁の医療費集計フォームに出力できます。
 
 ## ローカル版の完成と再開
 
@@ -77,11 +77,31 @@ Chromeで作成時と同じアカウントにログインし、ZIPとパスワ�
 
 同意画面をテストモードにしている場合は、利用するGoogleアカウントをGoogle側のテストユーザーにも追加します。Googleログインの疎通はChromeで確認します。メール検証と許可リストの自動テストにはモックを使用します。[Googleのウェブアプリ用OAuth設定](https://developers.google.com/identity/protocols/oauth2/web-server)
 
-## 将来のS3設定
+## 保存先の切替（local / S3）
 
-アプリの非公開Storageは環境設定で切り替えます。ローカルでは `PRIVATE_STORAGE_DISK=local` を使用します。将来の環境でS3を使う場合は `PRIVATE_STORAGE_DISK=s3`、`AWS_DEFAULT_REGION`、`AWS_BUCKET`、`PRIVATE_STORAGE_PREFIX` を設定し、対象のプレフィックスに限定した権限を実行環境のIAMロールに付与します。バケットのパブリックアクセスはブロックします。
+領収書画像とバックアップの一時ファイルは、Laravel Storage の非公開ディスク `private` を通して保存します。保存先は `.env` の `FILESYSTEM_DISK` だけで切り替えます。
 
-既存画像を移す場合は、非公開Storage内の相対キーを保持して移行し、切替後に所有者の画像アクセスを確認します。
+| 環境 | 設定 | 保存先・表示 |
+| --- | --- | --- |
+| 手元 | `FILESYSTEM_DISK=local` | Dockerの非公開Storageボリューム。画像はLaravelがストリームで返す |
+| 本番 | `FILESYSTEM_DISK=s3`、`AWS_BUCKET`、`AWS_DEFAULT_REGION` | 非公開S3バケットの `private/` 以下。SSE-S3で暗号化。画像はログインと所有者確認の後に `Storage::temporaryUrl()`（既定60秒）で表示 |
+
+本番のS3へはEC2のIAMロールで接続します。`.env` に `AWS_ACCESS_KEY_ID` と `AWS_SECRET_ACCESS_KEY` は書きません。画像の差し替えでは新しい画像を保存してから記録を更新し、古い画像を削除します。画像のみの削除と完全削除ではS3からも削除し、ゴミ箱（論理削除）の間は復元できるよう画像を残します。削除に一時失敗した画像は1時間ごとのタイマーで再試行します。
+
+## AWS本番環境
+
+本番URLは https://medical.suparutalesson.com です。構成と運用の手順は [HANDOVER.md](HANDOVER.md) にあります。
+
+| 項目 | 内容 |
+| --- | --- |
+| 実行基盤 | EC2 t4g.medium（arm64、Amazon Linux 2023、CPUクレジットstandard）、暗号化gp3 30GB、Elastic IP、専用VPCのパブリックサブネット |
+| アプリ | `compose.production.yaml` のDocker Compose。Laravel・PHP-FPM・Nginx・MySQL 8.4・Caddy |
+| HTTPS | Caddy と Let's Encrypt。HTTPはHTTPSへリダイレクトする |
+| 画像 | 非公開S3バケット。Block Public Access、SSE-S3、TLS以外と医療用ロール・管理ユーザー以外を拒否するバケットポリシー |
+| 権限 | EC2専用IAMロール。S3は `private/*` の取得・保存・削除と同じプレフィックスの一覧だけ。管理はSSM Session Manager（SSHポートは開けない） |
+| 認証 | Googleログインのみ。許可リストのアカウントだけ利用でき、合成ログインは本番で無効 |
+
+本番の `.env` の項目は [.env.production.example](.env.production.example)、IAMとバケットのポリシーは `deploy/aws/` にあります。秘密の値はEC2上の `.env`（権限600）にだけ置きます。
 
 ## 開発とテスト
 
