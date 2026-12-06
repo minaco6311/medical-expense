@@ -31,6 +31,12 @@ class MedicalProvider extends Model implements Ownable
         'type',
     ];
 
+    /** この医療機関を使っている記録（ゴミ箱の記録を含めて数えるときは withTrashed を付ける）。 */
+    public function medicalExpenses(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(MedicalExpense::class, 'medical_provider_id');
+    }
+
     protected function casts(): array
     {
         return [

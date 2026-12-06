@@ -6,6 +6,13 @@
 
 <!-- ai-auto:generated -->
 
+## 2026-12-06 設定の医療機関一覧・編集画面に削除ボタンを追加
+
+- 指示: 「登録した医療機関を削除するボタンも欲しい設定のところで」。
+- 仕様: `DELETE /medical-providers/{record}`（`medical-providers.destroy`）。所有者の医療機関だけ（他人のIDは404、ポリシー `delete`）。確認欄 `confirm_delete` 必須。所有者ロック（`ExpenseRecorder::lockOwner`）内で、ゴミ箱を含む医療費の参照数を数え直し、0件のときだけ削除する。使用中は「N件の記録（ゴミ箱を含む）で使われているため削除できません。使わない場合はアーカイブしてください」と編集画面に表示。医療費は `(owner_id, medical_provider_id)` の外部キーで参照しており、過去の記録・Excel出力・ゴミ箱からの復元を壊さないため使用中は削除しない。家族は対象外（従来どおり保管のみ）。
+- 画面: 医療機関一覧の各行と編集画面の「削除」セクションに共通部品 `medical-providers/_delete.blade.php`。赤枠の「削除」を開くと、説明・確認欄・赤背景の「削除する」。使用中の行は件数つきの説明だけを表示。一覧の件数は `MedicalProviderController::ownedQuery()` の `withCount(medicalExpenses withTrashed)`（`MedicalProvider::medicalExpenses()` を追加）。
+- テスト: `tests/Feature/Masters/MedicalProviderDeleteTest.php`（未使用の削除と確認必須、使用中・ゴミ箱の記録で使用中は削除不可、他人の医療機関は404、家族には削除なし、更新時に集計列が保存されない、削除後の再登録）。既存の全ルート検査で新ルートの未認証・別所有者・CSRF拒否も確認。PHPUnit 512件・4,934アサーション。Playwright `ui-buttons.mjs` に375pxでの削除操作（赤枠・44px・確認・赤の実行ボタン）を追加し、mobile-layout・acceptance・review-provider とともに成功（隔離Compose `medical-expense-delete-check`、検証後に削除）。
+
 ## 2026-12-06 操作をボタンとして見分けられるよう全画面を統一
 
 - 指示: 医療機関一覧の「医療機関を追加」、登録画面の「医療機関一覧に戻る」が文字リンクで押せる場所と分からない。新規追加・登録・保存・編集・確定・キャンセル・戻る・画像の差し替え・削除・家族の追加を含め、アプリ全体で重要度に応じたボタンに統一する。

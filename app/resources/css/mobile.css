@@ -285,3 +285,9 @@
 .receipt-new-badge { display: inline-block; padding: .1rem .45rem; margin-inline-end: .3rem; border-radius: .35rem; background: var(--ink); color: #fff; font-size: .85em; font-weight: 650; }
 .receipt-use-search { margin-block-start: .4rem; min-height: 44px; }
 .receipt-review-field[data-needs-review] .receipt-new-provider input[type=text] { border-color: var(--review-border); }
+
+/* 医療機関の削除（確認欄つき） */
+.master-delete > summary { list-style: none; }
+.master-delete > summary::-webkit-details-marker { display: none; }
+.master-delete form { margin-top: .45rem; padding: .7rem; border-radius: .65rem; background: var(--danger-bg); }
+.master-delete-note { margin: .3rem 0 0; }

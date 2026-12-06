@@ -97,5 +97,12 @@
                 </form>
             @endif
         </section>
+
+        @if ($prefix === 'medical-providers')
+            <section aria-labelledby="delete-heading">
+                <h2 id="delete-heading">削除</h2>
+                @include('medical-providers._delete', ['record' => $record])
+            </section>
+        @endif
     @endif
 </x-layout>

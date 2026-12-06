@@ -65,6 +65,9 @@ Route::middleware(['auth', EnsureAccountStillAllowed::class])->group(function ()
             Route::post('/{record}/unarchive', 'unarchive')->whereNumber('record')->name('unarchive');
         });
     }
+    // 医療機関は記録で使われていなければ削除できる（使用中はアーカイブを案内する）。
+    Route::delete('/medical-providers/{record}', [MedicalProviderController::class, 'destroy'])
+        ->whereNumber('record')->name('medical-providers.destroy');
 
     // 医療費・交通費。{expense} はコントローラで所有者に限定して取得する（他人の ID は 404）。
     Route::prefix('expenses')->name('expenses.')->controller(MedicalExpenseController::class)->group(function (): void {

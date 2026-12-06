@@ -67,6 +67,9 @@
                                         <button type="submit" class="button-secondary">{{ $family ? '保管' : 'アーカイブ' }}</button>
                                     </form>
                                 @endif
+                                @unless ($family)
+                                    @include('medical-providers._delete', ['record' => $record])
+                                @endunless
                             </div>
                         </td>
                     </tr>

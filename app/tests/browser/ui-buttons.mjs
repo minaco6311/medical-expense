@@ -64,6 +64,22 @@ await page.getByLabel(/^名前/).fill(providerName);
 await page.getByRole('button', { name: '登録する' }).click();
 await page.getByText(`「${providerName}」を登録しました`).waitFor();
 
+// 2-2. 使われていない医療機関は一覧から削除できる（赤枠の「削除」→ 確認 → 赤の「削除する」）
+await page.getByRole('searchbox').fill(providerName);
+await page.getByRole('button', { name: '検索' }).click();
+const row = page.getByRole('row').filter({ hasText: providerName });
+const openDelete = row.locator('summary', { hasText: '削除' });
+const openStyle = await style(openDelete);
+assert.equal(openStyle.color, DANGER);
+assert.equal(openStyle.border, DANGER);
+assert.ok(openStyle.height >= 44 && openStyle.width >= 44);
+await openDelete.click();
+await row.getByLabel(`「${providerName}」を削除する`).check();
+const confirmDelete = row.getByRole('button', { name: '削除する' });
+assert.equal((await style(confirmDelete)).bg, DANGER);
+await confirmDelete.click();
+await page.getByText(`医療機関「${providerName}」を削除しました。`).waitFor();
+
 // 3. 家族の追加
 await page.goto('/family-members');
 assert.equal((await style(page.getByRole('link', { name: '家族を追加' }))).bg, SMOKY_BLUE);
