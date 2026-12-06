@@ -61,25 +61,12 @@ final class ReceiptDraftReview
             'family_member_id' => count($families) === 1 ? (int) $families[0]->getKey() : null,
             'medical_provider_id' => count($providers) === 1 ? (int) $providers[0]->getKey() : null,
             'paid_on' => $raw['preferred_date'] ?? (count($candidates['date']) === 1 ? $candidates['date'][0] : null),
-            'paid_amount' => ! $amountRequiresReview && count($candidates['amount']) === 1 ? $candidates['amount'][0] : null,
+            'paid_amount' => count($candidates['amount']) === 1 ? $candidates['amount'][0] : null,
             'categories' => isset($raw['preferred_category']) && in_array($raw['preferred_category'], $candidates['category'], true)
                 ? [$raw['preferred_category']] : [],
         ];
 
-        $missing = [];
-        foreach ([
-            'family_member_id' => '家族', 'medical_provider_id' => '医療機関', 'paid_on' => '通院日（支払日）', 'paid_amount' => '支払額', 'categories' => '医療費の区分',
-        ] as $field => $label) {
-            $current = match ($field) {
-                'paid_on' => $expense->paid_on?->format('Y-m-d'),
-                default => $expense->getAttribute($field),
-            };
-            if (($current === null || $current === []) && ($prefill[$field] === null || $prefill[$field] === [])) {
-                $missing[] = $label;
-            }
-        }
-
-        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'missing', 'amountRequiresReview');
+        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'amountRequiresReview');
     }
 
     /**

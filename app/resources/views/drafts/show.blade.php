@@ -9,12 +9,24 @@
         ? (array) old('categories', [])
         : ($expense->categories ?? $suggestions['prefill']['categories']);
     $categoryLabels = \App\Enums\ExpenseCategory::options();
+    $selectedFamily = $field('family_member_id', $effective['family_member_id']);
+    $selectedProvider = $field('medical_provider_id', $effective['medical_provider_id']);
+    $paidOn = $field('paid_on', $effective['paid_on']);
+    $paidAmount = $field('paid_amount', $effective['paid_amount']);
+    $review = [
+        'provider' => blank($selectedProvider),
+        'patient' => blank($selectedFamily),
+        'date' => blank($paidOn) || (count($candidates['date']) > 1 && $expense->paid_on === null && ! session()->hasOldInput('paid_on')),
+        'amount' => blank($paidAmount) || ($suggestions['amountRequiresReview'] && $expense->paid_amount === null
+            && (string) $paidAmount === (string) ($candidates['amount'][0] ?? '')),
+        'category' => ! $excluded && $selectedCategories === [],
+    ];
     $candidateDetails = [
-        '医療機関名' => $candidates['provider'],
-        '医療を受けた人の氏名' => $candidates['patient'],
-        '支払日' => $candidates['date'],
-        '支払金額' => array_map(fn ($a) => number_format($a).'円', $candidates['amount']),
-        '医療費の区分' => array_map(fn ($key) => $categoryLabels[$key], $candidates['category']),
+        'provider' => ['医療機関名', $candidates['provider'], 'medical_provider_id-select', '医療機関を選ぶ'],
+        'patient' => ['医療を受けた人の氏名', $candidates['patient'], 'family_member_id-select', '家族を選ぶ'],
+        'date' => ['支払日', $candidates['date'], 'paid_on', '支払日を確認する'],
+        'amount' => ['支払金額', array_map(fn ($a) => number_format($a).'円', $candidates['amount']), 'paid_amount', '支払額を確認する'],
+        'category' => ['医療費の区分', array_map(fn ($key) => $categoryLabels[$key], $candidates['category']), 'receipt-category-treatment', '区分を選ぶ'],
     ];
     $direction = old('transit_direction', $expense->transit_direction?->value);
 @endphp
@@ -79,7 +91,7 @@
                     @elseif (! $receipt)
                         <p>画像の削除前に読み取った候補です。内容を確認してから登録してください。</p>
                     @else
-                        <p>抽出できた項目 {{ count(array_filter($candidateDetails)) }}/{{ count($candidateDetails) }}。画像と見比べて確認してください。</p>
+                        <p>抽出できた項目 {{ count(array_filter(array_column($candidateDetails, 1))) }}/{{ count($candidateDetails) }}。画像と見比べて確認してください。</p>
                     @endif
                 @else
                     <p role="status">{{ $draft->state->label() }}</p>
@@ -92,16 +104,18 @@
                 @endif
 
                 <dl class="receipt-candidates">
-                    @foreach ($candidateDetails as $label => $values)
-                        <div>
+                    @foreach ($candidateDetails as $key => [$label, $values, $target, $action])
+                        @php($needsReview = $unconfirmed && $review[$key])
+                        <div data-review-summary="{{ $key }}" @if ($needsReview) data-needs-review @endif>
                             <dt>{{ $label }}</dt>
                             <dd>
                                 @if ($values)
                                     {{ implode(' / ', $values) }}
                                 @endif
-                                @if (count($values) !== 1 || ($label === '医療費の区分' && $suggestions['prefill']['categories'] === [])
-                                    || ($label === '支払金額' && $suggestions['amountRequiresReview']))
-                                    <span class="receipt-check">要確認</span>
+                                @if ($unconfirmed)
+                                    <a class="receipt-review-jump" href="#{{ $target }}" @if (! $needsReview) hidden @endif>
+                                        <span class="receipt-review-badge">要確認</span> {{ $action }}
+                                    </a>
                                 @endif
                             </dd>
                         </div>
@@ -112,9 +126,9 @@
             @if ($unconfirmed)
                 <section class="app-panel" aria-labelledby="form-heading">
                     <h2 id="form-heading">内容の確認・修正</h2>
-                    @if ($suggestions['missing'] !== [])
-                        <p role="note">読み取れなかった項目や未選択の項目は要確認です。{{ implode('、', $suggestions['missing']) }}。</p>
-                    @endif
+                    <p data-review-note @if (! in_array(true, $review, true)) hidden @endif>
+                        ピンクの欄は要確認です。読み取れなかった項目は入力し、入力済みの候補は画像と照合してください。
+                    </p>
 
                     @if ($duplicates !== [])
                         <div role="note">
@@ -128,37 +142,38 @@
                         </div>
                     @endif
 
-                    <form method="POST" action="{{ route('drafts.confirm', $draft) }}">
+                    <form method="POST" action="{{ route('drafts.confirm', $draft) }}" data-receipt-review-form>
                         @csrf
 
-                        <x-master-select kind="family" name="family_member_id" label="家族"
-                                         :selected="old('family_member_id', $effective['family_member_id'])" />
-                        @if ($candidates['patient'] && $suggestions['families'] === [])
-                            <p><small>氏名の候補に一致する家族が登録されていません。既存の家族を選ぶか、<a href="{{ route('family-members.create') }}">家族を登録</a>してください。</small></p>
-                        @elseif (count($suggestions['families']) > 1)
-                            <p class="receipt-check">一致する家族が複数あります。画像を見て選んでください。</p>
-                        @endif
-
-                        <x-master-select kind="provider" name="medical_provider_id" label="医療機関・交通機関（交通費は交通機関）"
-                                         :selected="old('medical_provider_id', $effective['medical_provider_id'])" />
-                        @if ($candidates['provider'] && $suggestions['providers'] === [] && $effective['medical_provider_id'] === null)
-                            @if ($suggestions['possibleProviders'])
-                                <p><small>名前が似ている登録: {{ implode('、', array_map(fn ($provider) => $provider->name, $suggestions['possibleProviders'])) }}。同じ医療機関なら一覧から選んでください。</small></p>
-                            @else
-                                <p><small>医療機関の候補に一致する登録がありません。</small></p>
+                        <div class="receipt-review-field" data-review-field="patient" @if ($review['patient']) data-needs-review @endif>
+                            <x-master-select kind="family" name="family_member_id" label="家族"
+                                             :selected="$selectedFamily" />
+                            @if ($candidates['patient'] && $suggestions['families'] === [])
+                                <p><small>氏名の候補に一致する家族が登録されていません。既存の家族を選ぶか、<a href="{{ route('family-members.create') }}">家族を登録</a>してください。</small></p>
+                            @elseif (count($suggestions['families']) > 1)
+                                <p class="receipt-check">一致する家族が複数あります。画像を見て選んでください。</p>
                             @endif
-                            <p><a class="button button-secondary" href="{{ route('medical-providers.create', ['receipt_draft' => $draft->id]) }}">候補から医療機関を登録</a></p>
-                        @elseif (count($suggestions['providers']) > 1)
-                            <p class="receipt-check">一致する医療機関が複数あります。画像を見て選んでください。</p>
-                        @endif
-                        @if (count($candidates['date']) > 1 || count($candidates['amount']) > 1)
-                            <p class="receipt-check">支払日または支払額に複数の候補があります。画像を見て確認してください。</p>
-                        @endif
+                        </div>
+
+                        <div class="receipt-review-field" data-review-field="provider" @if ($review['provider']) data-needs-review @endif>
+                            <x-master-select kind="provider" name="medical_provider_id" label="医療機関・交通機関（交通費は交通機関）"
+                                             :selected="$selectedProvider" />
+                            @if ($candidates['provider'] && $suggestions['providers'] === [] && $effective['medical_provider_id'] === null)
+                                @if ($suggestions['possibleProviders'])
+                                    <p><small>名前が似ている登録: {{ implode('、', array_map(fn ($provider) => $provider->name, $suggestions['possibleProviders'])) }}。同じ医療機関なら一覧から選んでください。</small></p>
+                                @else
+                                    <p><small>医療機関の候補に一致する登録がありません。</small></p>
+                                @endif
+                                <p><a class="button button-secondary" href="{{ route('medical-providers.create', ['receipt_draft' => $draft->id]) }}">候補から医療機関を登録</a></p>
+                            @elseif (count($suggestions['providers']) > 1)
+                                <p class="receipt-check">一致する医療機関が複数あります。画像を見て選んでください。</p>
+                            @endif
+                        </div>
 
                         <div class="receipt-payment-fields">
-                            <div>
+                            <div class="receipt-review-field" data-review-field="date" @if ($review['date']) data-needs-review @endif>
                                 <label for="paid_on">通院日（支払日）</label>
-                                <input id="paid_on" name="paid_on" type="date" list="date-candidates" value="{{ $field('paid_on', $effective['paid_on']) }}">
+                                <input id="paid_on" name="paid_on" type="date" list="date-candidates" value="{{ $paidOn }}">
                                 <datalist id="date-candidates">
                                     @foreach ($candidates['date'] as $date)
                                         <option value="{{ $date }}"></option>
@@ -173,19 +188,19 @@
                                 @endif
                             </div>
 
-                            <div>
+                            <div class="receipt-review-field" data-review-field="amount" @if ($review['amount']) data-needs-review @endif>
                                 <label for="paid_amount">支払額（円）</label>
                                 <input id="paid_amount" name="paid_amount" type="text" inputmode="numeric" autocomplete="off" list="amount-candidates"
-                                       value="{{ $field('paid_amount', $effective['paid_amount']) }}">
+                                       value="{{ $paidAmount }}">
                                 <datalist id="amount-candidates">
                                     @foreach ($candidates['amount'] as $amount)
                                         <option value="{{ $amount }}"></option>
                                     @endforeach
                                 </datalist>
                                 @if ($suggestions['amountRequiresReview'])
-                                    <p><small>通貨記号付きの金額を候補にしました。画像の領収額と一致する場合は、下の候補を選んでください。</small></p>
+                                    <p><small>画像の領収額と照合してください。</small></p>
                                 @endif
-                                @if (count($candidates['amount']) > 1 || $suggestions['amountRequiresReview'])
+                                @if (count($candidates['amount']) > 1)
                                     <div class="receipt-image-actions" aria-label="支払額の候補">
                                         @foreach ($candidates['amount'] as $value)
                                             <button type="button" class="button-secondary" data-ocr-fill="paid_amount" data-value="{{ $value }}">{{ number_format($value).'円' }}</button>
@@ -195,11 +210,11 @@
                             </div>
                         </div>
 
-                        <fieldset>
+                        <fieldset class="receipt-review-field" data-review-field="category" @if ($review['category']) data-needs-review @endif>
                             <legend>区分</legend>
                             @foreach (\App\Enums\ExpenseCategory::options() as $value => $label)
                                 <label>
-                                    <input type="checkbox" name="categories[]" value="{{ $value }}" @checked(in_array($value, $selectedCategories, true))>
+                                    <input id="receipt-category-{{ $value }}" type="checkbox" name="categories[]" value="{{ $value }}" @checked(in_array($value, $selectedCategories, true))>
                                     {{ $label }}
                                 </label>
                             @endforeach

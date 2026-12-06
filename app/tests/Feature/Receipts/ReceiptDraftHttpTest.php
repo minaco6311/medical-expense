@@ -184,19 +184,34 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->assertTrue($this->expenseOf($draft)->isDraft());
     }
 
-    public function test_amount_from_an_unlabelled_box_is_shown_but_needs_selection(): void
+    public function test_amount_from_an_unlabelled_box_prefills_the_field_and_still_needs_review(): void
     {
         $this->fakeOcr($this->printText("診療費領収書\n標本中央病院\n発行日2025/03/03\n¥2,570\f2,570円"));
         $draft = $this->oneDraft();
 
-        $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+        $response = $this->actingAs($this->alice)->get(route('drafts.show', $draft))
             ->assertOk()
-            ->assertSee('data-ocr-fill="paid_amount" data-value="2570"', false)
-            ->assertSee('画像の領収額と一致する場合は、下の候補を選んでください')
-            ->assertSee('value=""', false);
+            ->assertSee('href="#paid_amount"', false)
+            ->assertSee('画像の領収額と照合してください');
+        $this->assertMatchesRegularExpression('/data-review-field="amount"\s+data-needs-review/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<input id="paid_amount"[^>]*value="2570"/', $response->getContent());
 
+        $this->confirm($draft, ['paid_amount' => '2570', 'reviewed' => '0'])->assertSessionHasErrors('reviewed');
         $this->assertNull($this->expenseOf($draft)->paid_amount);
         $this->assertTrue($draft->candidates['amount_requires_review']);
+    }
+
+    public function test_conflicting_amount_candidates_are_highlighted_and_the_amount_starts_empty(): void
+    {
+        $this->fakeOcr($this->printText("支払額 2,570円\f支払額 2,710円"));
+        $draft = $this->oneDraft();
+
+        $response = $this->actingAs($this->alice)->get(route('drafts.show', $draft))
+            ->assertOk()->assertSee('href="#paid_amount"', false)
+            ->assertSee('data-ocr-fill="paid_amount" data-value="2570"', false)
+            ->assertSee('data-ocr-fill="paid_amount" data-value="2710"', false);
+        $this->assertMatchesRegularExpression('/data-review-field="amount"\s+data-needs-review/', $response->getContent());
+        $this->assertMatchesRegularExpression('/<input id="paid_amount"[^>]*value=""/', $response->getContent());
     }
 
     public function test_trashing_a_draft_from_the_list_is_confirmed_and_reversible(): void
