@@ -2,10 +2,10 @@
 <x-layout title="医療費・交通費の一覧">
     <h1>医療費・交通費の一覧</h1>
 
-    <div class="inline-actions">
-        <a href="{{ route('expenses.create') }}">医療費を追加</a>
-        <a href="{{ route('expenses.create', ['kind' => 'transit']) }}">交通費を追加</a>
-        <a href="{{ route('expenses.trash') }}">ゴミ箱（{{ $trashedCount }}件）</a>
+    <div class="button-row button-row-mobile-split">
+        <a class="button button-add" href="{{ route('expenses.create') }}"><x-ui-icon name="plus" />医療費を追加</a>
+        <a class="button button-add" href="{{ route('expenses.create', ['kind' => 'transit']) }}"><x-ui-icon name="plus" />交通費を追加</a>
+        <a class="button button-secondary" href="{{ route('expenses.trash') }}"><x-ui-icon name="trash" />ゴミ箱（{{ $trashedCount }}件）</a>
     </div>
 
     @include('expenses._filter', ['search' => $search, 'action' => route('expenses.index'), 'members' => $members, 'providers' => $providers])

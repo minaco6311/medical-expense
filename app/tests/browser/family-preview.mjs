@@ -18,7 +18,7 @@ try {
             await page.waitForURL(baseURL + '/');
             await page.goto('/family-members');
             await page.locator('html[data-app-ready]').waitFor({ state: 'attached' });
-            const add = page.getByRole('link', { name: '＋ 家族を追加' });
+            const add = page.getByRole('link', { name: '家族を追加' });
             const header = await page.getByRole('heading', { name: '家族の一覧' }).boundingBox();
             const button = await add.boundingBox();
             assert.ok(button.x > header.x && Math.abs(button.y - header.y) < 24 && button.height >= 44);

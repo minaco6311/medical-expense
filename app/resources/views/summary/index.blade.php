@@ -59,7 +59,7 @@
             </div>
             <div class="filter-actions">
 <button type="submit">集計する</button>
-            <a href="{{ route('summary.index') }}">条件をクリア</a>
+            <a class="button button-secondary" href="{{ route('summary.index') }}"><x-ui-icon name="x" />条件をクリア</a>
         </div>
         </fieldset>
     </form>

@@ -101,13 +101,13 @@
                 読み取った内容は候補です。画像と見比べて確認するまで確定しません。
                 1枚に複数の明細があるときは、1件目を確定してから、元画像を見ながら手入力で別の明細を登録してください。
             </small></p>
-            <button type="submit">取り込んで読み取る</button>
+            <button type="submit" class="button-block-mobile"><x-ui-icon name="check" />取り込んで読み取る</button>
         </form>
 
-        <p class="inline-actions">
-            <a href="{{ route('expenses.create') }}">医療費を手入力で追加</a> /
-            <a href="{{ route('expenses.create', ['kind' => 'transit']) }}">交通費を追加</a>
-        </p>
+        <div class="button-row button-row-mobile-split">
+            <a class="button button-secondary" href="{{ route('expenses.create') }}"><x-ui-icon name="pen" />医療費を手入力で追加</a>
+            <a class="button button-secondary" href="{{ route('expenses.create', ['kind' => 'transit']) }}"><x-ui-icon name="train" />交通費を追加</a>
+        </div>
     </section>
 
     <section class="app-panel" aria-labelledby="pending-heading">
@@ -115,7 +115,7 @@
         @if (session('draft_trash_status'))
             <p role="status">{{ session('draft_trash_status') }}</p>
         @endif
-        <p><a href="{{ route('expenses.trash') }}">ゴミ箱を開く</a></p>
+        <p><a class="button button-secondary" href="{{ route('expenses.trash') }}"><x-ui-icon name="trash" />ゴミ箱を開く</a></p>
         @if ($drafts->isNotEmpty())
             <form id="draft-trash-selection" class="receipt-draft-bulk" method="POST" action="{{ route('drafts.trash.confirm') }}">
                 @csrf
@@ -123,7 +123,7 @@
                     <input type="checkbox"> このページをすべて選択
                 </label>
                 <span aria-live="polite" data-draft-selected-count></span>
-                <button type="submit">選択した下書きをゴミ箱へ</button>
+                <button type="submit" class="button-danger-outline"><x-ui-icon name="trash" />選択した下書きをゴミ箱へ</button>
             </form>
         @endif
         @forelse ($drafts as $draft)
@@ -136,7 +136,7 @@
                         <input type="checkbox" form="draft-trash-selection" name="draft_ids[]" value="{{ $draft->id }}">
                         <span class="visually-hidden">下書き #{{ $draft->id }} を選択</span>
                     </label>
-                    <a href="{{ route('drafts.show', $draft) }}">下書き #{{ $draft->id }}</a>
+                    <a class="button button-secondary receipt-draft-open" href="{{ route('drafts.show', $draft) }}">下書き #{{ $draft->id }}<x-ui-icon name="chevron-right" /></a>
                     <span data-draft-state="{{ $draft->id }}">{{ $draft->state->label() }}</span>
                     @if ($draft->failureMessage())
                         <small>{{ $draft->failureMessage() }}</small>
@@ -148,7 +148,7 @@
                     @endif
                 </div>
                 <details class="receipt-draft-trash" @if (session('trash_draft_id') === $draft->id) open @endif>
-                    <summary class="button button-secondary">ゴミ箱へ</summary>
+                    <summary class="button button-danger-outline"><x-ui-icon name="trash" />ゴミ箱へ</summary>
                     <form method="POST" action="{{ route('drafts.destroy', $draft) }}">
                         @csrf
                         @method('DELETE')
@@ -157,7 +157,7 @@
                         @if (in_array($draft->medicalExpense->year(), $filedYears, true))
                             <p><label><input type="checkbox" name="confirm[filed_year]" value="1" required> 申告済みの年度の記録を変更することを確認しました</label></p>
                         @endif
-                        <button type="submit">下書きをゴミ箱へ移す</button>
+                        <button type="submit" class="button-danger"><x-ui-icon name="trash" />下書きをゴミ箱へ移す</button>
                     </form>
                 </details>
             </li>
@@ -169,9 +169,9 @@
         @endforelse
         @if ($drafts->hasPages())
             <nav aria-label="下書きのページ">
-                @if ($drafts->previousPageUrl()) <a href="{{ $drafts->previousPageUrl() }}">前へ</a> @endif
+                @if ($drafts->previousPageUrl()) <a class="button button-secondary" href="{{ $drafts->previousPageUrl() }}">前へ</a> @endif
                 <span>{{ $drafts->currentPage() }} / {{ $drafts->lastPage() }}</span>
-                @if ($drafts->nextPageUrl()) <a href="{{ $drafts->nextPageUrl() }}">次へ</a> @endif
+                @if ($drafts->nextPageUrl()) <a class="button button-secondary" href="{{ $drafts->nextPageUrl() }}">次へ</a> @endif
             </nav>
         @endif
     </section>

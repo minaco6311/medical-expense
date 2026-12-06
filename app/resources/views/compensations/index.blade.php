@@ -16,7 +16,7 @@
             </select>
         </label>
         <button type="submit">表示</button>
-        <a href="{{ route('compensations.create', ['year' => $year]) }}">給付を登録</a>
+        <a class="button button-add" href="{{ route('compensations.create', ['year' => $year]) }}"><x-ui-icon name="plus" />給付を登録</a>
     </form>
 
     @if (in_array($year, $filedYears, true))
@@ -84,15 +84,15 @@
                             <td role="cell">{{ $states[$line['state']] }}</td>
                             <td role="cell" class="preserve-lines mobile-row-wide">{{ $c->notes }}</td>
                             <td role="cell" class="mobile-row-wide">
-                                <div class="inline-actions">
-                                    <a href="{{ route('compensations.allocations.edit', $c) }}">配賦を入力</a>
-                                    <a href="{{ route('compensations.edit', $c) }}">修正</a>
+                                <div class="inline-actions button-row">
+                                    <a class="button button-secondary" href="{{ route('compensations.allocations.edit', $c) }}">配賦を入力</a>
+                                    <a class="button button-secondary" href="{{ route('compensations.edit', $c) }}"><x-ui-icon name="pen" />修正</a>
                                     <form method="POST" action="{{ route('compensations.destroy', $c) }}">
                                         @csrf @method('DELETE')
                                         @if (in_array($c->target_year, $filedYears, true))
                                             <label><input type="checkbox" name="confirm[filed_year]" value="1"> 申告済み年度の削除を確認しました</label>
                                         @endif
-                                        <button type="submit">削除</button>
+                                        <button type="submit" class="button-danger-outline"><x-ui-icon name="trash" />削除</button>
                                     </form>
                                 </div>
                             </td>

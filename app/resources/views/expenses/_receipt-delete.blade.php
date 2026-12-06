@@ -1,5 +1,5 @@
 <details class="receipt-delete" @if ($errors->hasAny(['receipt_delete', 'receipt_uuid', 'confirm_image_delete'])) open @endif>
-    <summary class="button receipt-delete-trigger">画像を削除</summary>
+    <summary class="button receipt-delete-trigger"><x-ui-icon name="trash" />画像を削除</summary>
     <form method="POST" action="{{ route('expenses.receipt.destroy', $expense) }}">
         @csrf
         @method('DELETE')
@@ -18,6 +18,6 @@
         @if (($filed ?? false) || session('receipt_delete_filed_year'))
             <p><label><input type="checkbox" name="confirm[filed_year]" value="1" required> 申告済みの記録を変更することを確認しました</label></p>
         @endif
-        <button type="submit" class="receipt-delete-submit">画像を削除する</button>
+        <button type="submit" class="button-danger receipt-delete-submit"><x-ui-icon name="trash" />画像を削除する</button>
     </form>
 </details>

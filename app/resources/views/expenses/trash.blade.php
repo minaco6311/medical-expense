@@ -2,7 +2,7 @@
 <x-layout title="ゴミ箱">
     <h1>ゴミ箱</h1>
 
-    <p><a href="{{ route('expenses.index') }}">医療費・交通費の一覧へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('expenses.index') }}"><x-ui-icon name="arrow-left" />医療費・交通費の一覧へ戻る</a></p>
     <p>ゴミ箱の記録は集計や一覧に含まれません。復元するか、完全に削除できます（完全な削除は元に戻せません）。</p>
 
     @if (session('confirmations'))
@@ -61,7 +61,7 @@
                                             申告済みの{{ $expense->year() }}年の記録であることを確認しました
                                         </label>
                                     @endif
-                                    <button type="submit">復元</button>
+                                    <button type="submit" class="button-secondary"><x-ui-icon name="undo" />復元</button>
                                 </form>
 
                                 <form method="POST" action="{{ route('expenses.force-destroy', $expense) }}">
@@ -77,7 +77,7 @@
                                             申告済みの{{ $expense->year() }}年の記録であることを確認しました
                                         </label>
                                     @endif
-                                    <button type="submit">完全に削除</button>
+                                    <button type="submit" class="button-danger"><x-ui-icon name="trash" />完全に削除</button>
                                 </form>
                             </div>
                         </td>

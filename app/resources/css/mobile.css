@@ -281,7 +281,7 @@
 .receipt-new-provider-type { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .receipt-new-provider-type select { min-height: 44px; }
 .receipt-new-provider-note { margin: 0; }
-.receipt-new-provider-note[hidden], .receipt-use-search[hidden] { display: none; }
+.receipt-new-provider-note[hidden], .receipt-use-search[hidden], .receipt-new-provider-type[hidden] { display: none; }
 .receipt-new-badge { display: inline-block; padding: .1rem .45rem; margin-inline-end: .3rem; border-radius: .35rem; background: var(--ink); color: #fff; font-size: .85em; font-weight: 650; }
 .receipt-use-search { margin-block-start: .4rem; min-height: 44px; }
 .receipt-review-field[data-needs-review] .receipt-new-provider input[type=text] { border-color: var(--review-border); }

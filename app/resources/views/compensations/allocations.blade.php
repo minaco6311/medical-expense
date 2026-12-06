@@ -5,7 +5,7 @@
 @endphp
 <x-layout title="配賦の入力">
     <h1>配賦の入力</h1>
-    <p><a href="{{ route('compensations.index', ['year' => $compensation->target_year]) }}">補填の検討へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('compensations.index', ['year' => $compensation->target_year]) }}"><x-ui-icon name="arrow-left" />補填の検討へ戻る</a></p>
 
     <dl>
         <dt>給付</dt><dd>#{{ $compensation->id }}（{{ $compensation->kind->label() }}）</dd>
@@ -77,6 +77,6 @@
         </table>
         @include('expenses._confirmations', ['messages' => session('confirmations', [])])
         <input type="hidden" name="allocation_complete" value="1">
-        <p><button type="submit">配賦を保存</button></p>
+        <div class="button-row button-row-mobile-fill"><button type="submit"><x-ui-icon name="check" />配賦を保存</button></div>
     </form>
 </x-layout>

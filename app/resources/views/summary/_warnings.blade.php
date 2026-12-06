@@ -8,7 +8,7 @@
                 <li>{{ $message }}</li>
             @endforeach
         </ul>
-        <p><a href="{{ route('compensations.index') }}">補填を確認する</a></p>
+        <p><a class="button button-secondary" href="{{ route('compensations.index') }}">補填を確認する<x-ui-icon name="chevron-right" /></a></p>
     </div>
 @endif
 @if ($c['includes_estimated'])

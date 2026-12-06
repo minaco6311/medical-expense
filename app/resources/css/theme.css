@@ -105,11 +105,15 @@ section { margin-block: 1rem; }
 .app-main fieldset + div { margin-block-start: .85rem; }
 .app-main input[type=file] { width: min(100%, 30rem); }
 .app-main input::file-selector-button {
-    background: var(--soft);
-    border-radius: .45rem;
-    color: var(--ink);
-    padding: .35rem .55rem;
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+    border-radius: .55rem;
+    color: var(--accent-strong);
+    font-weight: 650;
+    min-height: 40px;
+    padding: .35rem .7rem;
     margin-inline-end: .5rem;
+    cursor: pointer;
 }
 .login-panel { width: min(100%, 33rem); margin-inline: auto; }
 .login-panel form + form { margin-block-start: .65rem; }
@@ -195,3 +199,38 @@ td form { margin-block-start: .25rem; }
 .receipt-camera-stage.is-flash::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: receipt-camera-flash .18s ease-out; }
 @keyframes receipt-camera-flash { from { opacity: .85; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .receipt-camera-stage.is-flash::after { animation: none; } }
+
+/*
+ * ボタンの種類（説明を読まなくても次に押す場所が分かるように、重要度で見た目を分ける）
+ * - .button / <button>      主操作: 濃紺の背景・白文字（確定・登録・保存）
+ * - .button-add             追加: スモーキーブルーの背景・白文字・＋アイコン
+ * - .button-secondary       副操作: 白の背景・スモーキーブルーの枠線（編集・下書き保存・キャンセル）
+ * - .button-back            戻る: 副操作と同じ枠線＋左矢印
+ * - .button-danger          危険な操作の実行: 赤の背景（完全に削除・画像を削除する）
+ * - .button-danger-outline  危険な操作の入口: 赤の枠線（ゴミ箱へ移すなど）
+ * Excel のグリーン（.excel-button）と家族の識別色は変更しない。
+ */
+button, .button { gap: .4rem; line-height: 1.25; text-align: center; }
+.button .ui-icon, button .ui-icon { inline-size: 1.15em; block-size: 1.15em; flex: none; }
+.button-secondary, button.button-secondary {
+    color: var(--accent-strong);
+    background: var(--surface);
+    border: 1.5px solid var(--accent);
+}
+.button-secondary:hover { background: var(--raised); filter: none; }
+.button-add, button.button-add { background: var(--accent); color: #fff; border-color: var(--accent); }
+.button-back { color: var(--accent-strong); background: var(--surface); border: 1.5px solid var(--accent); }
+.button-back:hover { background: var(--raised); filter: none; }
+.button-danger, button.button-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.button-danger-outline, button.button-danger-outline { background: var(--surface); color: var(--danger); border: 1.5px solid var(--danger); }
+.button-danger-outline:hover { background: var(--danger-bg); filter: none; }
+.button-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-block: .65rem; }
+.button-row > form { display: contents; }
+.page-back { margin-block: 0 .9rem; }
+@media (max-width: 600px) {
+    /* スマートフォンでは主な追加・確定ボタンを横幅いっぱいにする */
+    .button-block-mobile, .button-row-mobile-fill > .button, .button-row-mobile-fill > button,
+    .button-row-mobile-fill > form > button { flex: 1 1 100%; width: 100%; }
+    .button-row-mobile-split > .button, .button-row-mobile-split > button,
+    .button-row-mobile-split > form > button { flex: 1 1 calc(50% - .25rem); }
+}

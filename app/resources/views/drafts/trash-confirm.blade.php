@@ -29,9 +29,9 @@
             @if ($filedYears)
                 <p><label><input type="checkbox" name="confirm[filed_year]" value="1" required> 申告済みの{{ implode('年・', $filedYears) }}年の記録を変更することを確認しました</label></p>
             @endif
-            <div class="inline-actions">
-                <button type="submit">{{ $drafts->count() }}件をゴミ箱へ移す</button>
-                <a href="{{ route('drafts.index') }}#pending-heading">キャンセル</a>
+            <div class="button-row button-row-mobile-fill">
+                <button type="submit" class="button-danger"><x-ui-icon name="trash" />{{ $drafts->count() }}件をゴミ箱へ移す</button>
+                <a class="button button-secondary" href="{{ route('drafts.index') }}#pending-heading"><x-ui-icon name="x" />キャンセル</a>
             </div>
         </form>
     </section>

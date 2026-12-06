@@ -2,6 +2,27 @@
 <svg {{ $attributes->class('ui-icon') }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
     @switch($name)
+        @case('arrow-left')
+            <path d="M19 12H5m6-6-6 6 6 6"/>
+            @break
+        @case('plus')
+            <path d="M12 5v14M5 12h14"/>
+            @break
+        @case('trash')
+            <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/>
+            @break
+        @case('refresh')
+            <path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v4h4m-4 5a8 8 0 0 0 14.6 4.5M20 20v-4h-4"/>
+            @break
+        @case('check')
+            <path d="m5 12.5 4.5 4.5L19 7.5"/>
+            @break
+        @case('undo')
+            <path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>
+            @break
+        @case('x')
+            <path d="M6 6l12 12M18 6 6 18"/>
+            @break
         @case('chevron-right')
             <path d="m9 5 7 7-7 7"/>
             @break

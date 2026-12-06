@@ -8,7 +8,7 @@
 @endphp
 <x-layout :title="$title">
     <h1>{{ $title }}</h1>
-    <p><a href="{{ route('compensations.index', ['year' => $year]) }}">補填の検討へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('compensations.index', ['year' => $year]) }}"><x-ui-icon name="arrow-left" />補填の検討へ戻る</a></p>
 
     @if ($editing && in_array($compensation->target_year, $filedYears, true))
         <p role="note">この給付は申告済みの{{ $compensation->target_year }}年のものです。変更するときは確認が必要です。</p>
@@ -36,6 +36,8 @@
             <p><small>登録しただけでは記録に配賦されません。登録後の画面で配賦を入力します。</small></p>
         @endif
         @include('expenses._confirmations', ['messages' => session('confirmations', [])])
-        <button type="submit">{{ $editing ? '更新する' : '登録する' }}</button>
+        <div class="button-row button-row-mobile-fill">
+            <button type="submit"><x-ui-icon name="check" />{{ $editing ? '更新する' : '登録する' }}</button>
+        </div>
     </form>
 </x-layout>

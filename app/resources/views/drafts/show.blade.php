@@ -34,7 +34,7 @@
 @endphp
 <x-layout title="下書きの確認">
     <h1>下書きの確認 #{{ $draft->id }}</h1>
-    <p><a href="{{ route('drafts.index') }}">取り込み画面へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('drafts.index') }}"><x-ui-icon name="arrow-left" />取り込み画面へ戻る</a></p>
 
     @if ($errors->any())
         <div role="alert">
@@ -62,11 +62,11 @@
                     @if ($receipt && $draft->state !== \App\Enums\DraftState::Processing)
                         <form method="POST" action="{{ route('drafts.retry', $draft) }}" data-ocr-action>
                             @csrf
-                            <button class="button-secondary" type="submit">読み取り直し</button>
+                            <button class="button-secondary" type="submit"><x-ui-icon name="refresh" />読み取り直し</button>
                         </form>
                     @endif
                     <details @if ($errors->has('receipt') || session('replace_confirmations')) open @endif>
-                        <summary>{{ $receipt ? '画像の差し替え' : '画像を追加' }}</summary>
+                        <summary class="button button-secondary"><x-ui-icon name="camera" />{{ $receipt ? '画像の差し替え' : '画像を追加' }}</summary>
                         <form method="POST" action="{{ route('drafts.replace', $draft) }}" enctype="multipart/form-data" data-ocr-action>
                             @csrf
                             <label for="receipt">新しい画像</label>
@@ -174,7 +174,7 @@
                                 <input id="new_provider_name" name="new_provider_name" type="text" maxlength="100" autocomplete="off"
                                        value="{{ $newProviderName }}" placeholder="例：〇〇クリニック、〇〇薬局 △△店"
                                        aria-describedby="new-provider-help">
-                                <div class="receipt-new-provider-type">
+                                <div class="receipt-new-provider-type" data-new-provider-type @if (blank($newProviderName)) hidden @endif>
                                     <label for="new_provider_type">種別</label>
                                     <select id="new_provider_type" name="new_provider_type">
                                         @foreach (\App\Services\Receipts\Drafts\ReceiptDraftReview::NEW_PROVIDER_TYPES as $type)
@@ -306,14 +306,15 @@
                             </label>
                         </p>
 
-                        <div class="receipt-image-actions">
+                        <div class="button-row button-row-mobile-fill receipt-review-submit">
+                            <button type="submit" name="action" value="confirm" class="receipt-confirm-button"><x-ui-icon name="check" />確認して確定</button>
                             <button type="submit" name="action" value="save" class="button-secondary">下書きとして保存</button>
-                            <button type="submit" name="action" value="confirm">確認して確定</button>
                         </div>
                     </form>
                 </section>
             @else
-                <p>この記録は確定済みです。<a href="{{ route('expenses.show', $expense) }}">記録を見る</a></p>
+                <p>この記録は確定済みです。</p>
+                <p><a class="button button-secondary" href="{{ route('expenses.show', $expense) }}">記録を見る<x-ui-icon name="chevron-right" /></a></p>
             @endif
         </div>
     </div>

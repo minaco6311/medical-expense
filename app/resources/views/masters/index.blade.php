@@ -5,11 +5,11 @@
     @if ($family)
         <div class="family-list-header">
             <h1>家族の一覧</h1>
-            <a class="button" href="{{ route($prefix.'.create') }}">＋ 家族を追加</a>
+            <a class="button button-add" href="{{ route($prefix.'.create') }}"><x-ui-icon name="plus" />家族を追加</a>
         </div>
     @else
         <h1>{{ $label }}の一覧</h1>
-        <p><a href="{{ route($prefix.'.create') }}">{{ $label }}を追加</a></p>
+        <p><a class="button button-add button-block-mobile" href="{{ route($prefix.'.create') }}"><x-ui-icon name="plus" />{{ $label }}を追加</a></p>
     @endif
 
     <form method="GET" action="{{ route($prefix.'.index') }}" role="search" @class(['family-list-search'])>
@@ -54,17 +54,17 @@
                         <td role="cell" class="family-list-color">@include($prefix.'._summary', ['record' => $record])</td>
                         <td role="cell" class="family-list-state">{{ $record->isArchived() ? 'アーカイブ済み' : '使用中' }}</td>
                         <td role="cell" class="family-list-controls mobile-row-wide">
-                            <div @class([$family ? 'family-list-actions' : 'inline-actions'])>
-                                <a @class(['button button-secondary' => $family]) href="{{ route($prefix.'.edit', $record) }}">編集</a>
+                            <div @class([$family ? 'family-list-actions' : 'inline-actions button-row'])>
+                                <a class="button button-secondary" href="{{ route($prefix.'.edit', $record) }}"><x-ui-icon name="pen" />編集</a>
                                 @if ($record->isArchived())
                                     <form method="POST" action="{{ route($prefix.'.unarchive', $record) }}">
                                         @csrf
-                                        <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管を解除' : 'アーカイブ解除' }}</button>
+                                        <button type="submit" class="button-secondary">{{ $family ? '保管を解除' : 'アーカイブ解除' }}</button>
                                     </form>
                                 @else
                                     <form method="POST" action="{{ route($prefix.'.archive', $record) }}">
                                         @csrf
-                                        <button type="submit" @class(['button-secondary' => $family])>{{ $family ? '保管' : 'アーカイブ' }}</button>
+                                        <button type="submit" class="button-secondary">{{ $family ? '保管' : 'アーカイブ' }}</button>
                                     </form>
                                 @endif
                             </div>
@@ -77,11 +77,11 @@
         @if ($records->hasPages())
             <nav aria-label="ページ送り">
                 @unless ($records->onFirstPage())
-                    <a href="{{ $records->previousPageUrl() }}" rel="prev">前へ</a>
+                    <a class="button button-secondary" href="{{ $records->previousPageUrl() }}" rel="prev">前へ</a>
                 @endunless
                 <span>{{ $records->currentPage() }} / {{ $records->lastPage() }} ページ（全{{ $records->total() }}件）</span>
                 @if ($records->hasMorePages())
-                    <a href="{{ $records->nextPageUrl() }}" rel="next">次へ</a>
+                    <a class="button button-secondary" href="{{ $records->nextPageUrl() }}" rel="next">次へ</a>
                 @endif
             </nav>
         @endif

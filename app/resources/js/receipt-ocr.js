@@ -78,9 +78,13 @@ if (reviewForm) {
     const newProvider = providerField?.querySelector('#new_provider_name');
     const newProviderNote = providerField?.querySelector('[data-new-provider-note]');
     const providerSearch = providerField?.querySelector('[data-master-search]');
+    const newProviderType = providerField?.querySelector('[data-new-provider-type]');
     const updateProvider = () => {
         const hasNew = newProvider.value.trim() !== '' && providerSelect.value === '';
         newProviderNote.hidden = !hasNew;
+        if (newProviderType) {
+            newProviderType.hidden = !hasNew; // 種別は新しく登録するときだけ表示する
+        }
         updateReview(providerField, providerSelect.value === '' && newProvider.value.trim() === '');
     };
     if (providerField && providerSelect && newProvider && newProviderNote) {

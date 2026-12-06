@@ -45,7 +45,7 @@
         </div>
         <form method="POST" action="{{ route('backup.cancel') }}">
             @csrf
-            <button type="submit">取りやめる</button>
+            <button type="submit" class="button-secondary"><x-ui-icon name="x" />取りやめる</button>
         </form>
     @else
         <form method="POST" action="{{ route('backup.restore') }}" autocomplete="off">
@@ -61,11 +61,11 @@
 
             <p><label>パスワード（もう一度入力） <input type="password" name="backup_password" required maxlength="200" autocomplete="off"></label></p>
             <p><label><input type="checkbox" name="confirm" value="1" required> 上の内容を確認しました。既存のデータは変更されず、不足分だけが追加されることを理解しています。</label></p>
-            <button type="submit">この内容で復元する</button>
+            <button type="submit"><x-ui-icon name="check" />この内容で復元する</button>
         </form>
         <form method="POST" action="{{ route('backup.cancel') }}">
             @csrf
-            <button type="submit">取りやめる</button>
+            <button type="submit" class="button-secondary"><x-ui-icon name="x" />取りやめる</button>
         </form>
     @endif
 </x-layout>

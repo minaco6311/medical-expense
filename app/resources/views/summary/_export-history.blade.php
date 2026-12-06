@@ -26,9 +26,9 @@
     @endif
     @if ($history->hasPages())
         <nav class="excel-pagination" aria-label="出力履歴のページ">
-            @if ($history->previousPageUrl()) <a href="{{ $history->previousPageUrl() }}" rel="prev">新しい履歴</a> @endif
+            @if ($history->previousPageUrl()) <a class="button button-secondary" href="{{ $history->previousPageUrl() }}" rel="prev">新しい履歴</a> @endif
             <span>{{ $history->currentPage() }} / {{ $history->lastPage() }} ページ（全{{ $history->total() }}件）</span>
-            @if ($history->nextPageUrl()) <a href="{{ $history->nextPageUrl() }}" rel="next">古い履歴</a> @endif
+            @if ($history->nextPageUrl()) <a class="button button-secondary" href="{{ $history->nextPageUrl() }}" rel="next">古い履歴</a> @endif
         </nav>
     @endif
 </section>

@@ -7,9 +7,10 @@
     <h1>{{ $label }}{{ $editing ? 'の編集' : 'の追加' }}</h1>
 
     @isset($receiptDraft)
-        <p><a href="{{ route('drafts.show', $receiptDraft) }}">領収書の確認へ戻る</a></p>
+        <p class="page-back"><a class="button button-back" href="{{ route('drafts.show', $receiptDraft) }}"><x-ui-icon name="arrow-left" />領収書の確認へ戻る</a></p>
+    @else
+        <p class="page-back"><a class="button button-back" href="{{ route($prefix.'.index') }}"><x-ui-icon name="arrow-left" />{{ $label }}の一覧へ戻る</a></p>
     @endisset
-    <p><a href="{{ route($prefix.'.index') }}">{{ $label }}の一覧へ戻る</a></p>
 
     @if ($editing && $record->isArchived())
         <p role="note">この{{ $label }}はアーカイブ済みです。新しい記録の選択肢には表示されませんが、過去の記録からは参照できます。</p>
@@ -75,7 +76,9 @@
             </section>
         @endif
 
-        <button type="submit">{{ $editing ? '更新する' : '登録する' }}</button>
+        <div class="button-row button-row-mobile-fill">
+            <button type="submit"><x-ui-icon name="check" />{{ $editing ? '更新する' : '登録する' }}</button>
+        </div>
     </form>
 
     @if ($editing)
@@ -84,13 +87,13 @@
             @if ($record->isArchived())
                 <form method="POST" action="{{ route($prefix.'.unarchive', $record) }}">
                     @csrf
-                    <button type="submit">アーカイブを解除する</button>
+                    <button type="submit" class="button-secondary">アーカイブを解除する</button>
                 </form>
             @else
                 <p>使わなくなった{{ $label }}はアーカイブできます（削除はされず、過去の記録は残ります）。</p>
                 <form method="POST" action="{{ route($prefix.'.archive', $record) }}">
                     @csrf
-                    <button type="submit">アーカイブする</button>
+                    <button type="submit" class="button-secondary">アーカイブする</button>
                 </form>
             @endif
         </section>

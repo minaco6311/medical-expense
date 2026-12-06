@@ -83,7 +83,7 @@
 
         <div class="filter-actions">
 <button type="submit">検索</button>
-        <a href="{{ $action }}">条件をクリア</a>
+        <a class="button button-secondary" href="{{ $action }}"><x-ui-icon name="x" />条件をクリア</a>
         </div>
     </fieldset>
 </form>

@@ -37,6 +37,6 @@
                 申告済みの{{ $expense->year() }}年の記録であることを確認しました
             </label>
         @endif
-        <button type="submit">{{ $receipt ? '差し替える' : 'アップロードする' }}</button>
+        <button type="submit"><x-ui-icon name="refresh" />{{ $receipt ? '差し替える' : 'アップロードする' }}</button>
     </form>
 </section>

@@ -19,7 +19,7 @@
         <p>{{ auth()->user()->name }} さんでログイン中です。</p>
         <form method="POST" action="{{ route('logout') }}">
             @csrf
-            <button type="submit">ログアウト</button>
+            <button type="submit" class="button-secondary">ログアウト</button>
         </form>
     </section>
 </x-layout>

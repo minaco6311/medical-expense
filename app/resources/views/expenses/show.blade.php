@@ -1,6 +1,6 @@
 <x-layout :title="$expense->kind->label().'の詳細'">
     <h1>{{ $expense->kind->label() }}の詳細</h1>
-    <p><a href="{{ route('expenses.index') }}">一覧へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('expenses.index') }}"><x-ui-icon name="arrow-left" />一覧へ戻る</a></p>
     <dl>
         <dt>状態</dt><dd>{{ $expense->status->label() }}</dd>
         <dt>家族</dt><dd><x-family-label :name="$expense->familyMember?->name ?? '未入力'" :color="$expense->familyMember?->color" /></dd>

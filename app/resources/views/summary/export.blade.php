@@ -117,7 +117,7 @@
     @include('summary._export-history')
 
     <nav class="excel-return" aria-label="戻る">
-        <a href="{{ route('home', ['year' => $plan['year']]) }}">ホームに戻る</a>
-        <a href="{{ route('summary.index', ['year' => $plan['year']]) }}">集計に戻る</a>
+        <a class="button button-back" href="{{ route('home', ['year' => $plan['year']]) }}"><x-ui-icon name="arrow-left" />ホームに戻る</a>
+        <a class="button button-back" href="{{ route('summary.index', ['year' => $plan['year']]) }}"><x-ui-icon name="arrow-left" />集計に戻る</a>
     </nav>
 </x-layout>

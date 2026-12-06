@@ -61,8 +61,10 @@
         <p>
             {{ $unconfirmed['total'] }}件
             @if ($unconfirmed['undated'] > 0)（うち通院日なし {{ $unconfirmed['undated'] }}件）@endif
-            <a href="{{ route('expenses.index', ['status' => 'draft']) }}">確認する</a>
         </p>
+        @if ($unconfirmed['total'] > 0)
+            <p><a class="button button-secondary" href="{{ route('expenses.index', ['status' => 'draft']) }}">下書きを確認する<x-ui-icon name="chevron-right" /></a></p>
+        @endif
 
         <h2>最近の記録</h2>
         @if ($recent->isEmpty())

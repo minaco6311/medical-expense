@@ -87,12 +87,15 @@ assert.equal(await newName().inputValue(), '');
 assert.equal(await needsReview(), false);
 
 // 新しい名前を入力すると一覧の選択が外れ、一覧から選ぶと新しい名前が消える。
+assert.equal(await page.getByLabel('種別', { exact: true }).isVisible(), false, '既存を選んでいる間は種別を出さない');
 await newName().fill('見本ブラウザ確認医院');
 assert.equal(await providerSelect().inputValue(), '');
 assert.equal(await page.locator('[data-new-provider-note]').isVisible(), true);
+assert.equal(await page.getByLabel('種別', { exact: true }).isVisible(), true);
 await providerSelect().selectOption(providerId);
 assert.equal(await newName().inputValue(), '');
 assert.equal(await page.locator('[data-new-provider-note]').isVisible(), false);
+assert.equal(await page.getByLabel('種別', { exact: true }).isVisible(), false);
 
 // 絞り込み欄に入れた名前をそのまま新しい医療機関にできる。
 const search = providerField().getByRole('searchbox');

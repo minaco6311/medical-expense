@@ -58,7 +58,7 @@
                                     <form method="POST" action="{{ route('years.reopen', $year->year) }}">
                                         @csrf
                                         <label><input type="checkbox" name="confirm[reopen]" value="1" required> 申告済みを解除することを確認しました</label>
-                                        <button type="submit">申告済みを解除</button>
+                                        <button type="submit" class="button-secondary">申告済みを解除</button>
                                     </form>
                                 @else
                                     <form method="POST" action="{{ route('years.file', $year->year) }}">

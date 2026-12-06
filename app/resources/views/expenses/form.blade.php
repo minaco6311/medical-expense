@@ -12,7 +12,7 @@
 <x-layout :title="$title">
     <h1>{{ $title }}</h1>
 
-    <p><a href="{{ route('expenses.index') }}">一覧へ戻る</a></p>
+    <p class="page-back"><a class="button button-back" href="{{ route('expenses.index') }}"><x-ui-icon name="arrow-left" />一覧へ戻る</a></p>
 
     @if ($filed)
         <p role="note">この記録は申告済みの{{ $expense->year() }}年のものです。変更するときは確認が必要です。</p>
@@ -114,11 +114,11 @@
 
         @include('expenses._confirmations', ['messages' => session('confirmations', [])])
 
-        <div class="inline-actions">
+        <div class="button-row button-row-mobile-fill">
         @if (! $editing || $expense->isDraft())
-            <button type="submit" name="status" value="draft">下書きとして保存</button>
+            <button type="submit" name="status" value="draft" class="button-secondary">下書きとして保存</button>
         @endif
-        <button type="submit" name="status" value="confirmed">{{ $editing && ! $expense->isDraft() ? '更新する' : '確定して保存' }}</button>
+        <button type="submit" name="status" value="confirmed"><x-ui-icon name="check" />{{ $editing && ! $expense->isDraft() ? '更新する' : '確定して保存' }}</button>
         </div>
     </form>
 
@@ -137,7 +137,7 @@
                         申告済みの{{ $expense->year() }}年の記録であることを確認しました
                     </label>
                 @endif
-                <button type="submit">ゴミ箱へ移す</button>
+                <button type="submit" class="button-danger-outline"><x-ui-icon name="trash" />ゴミ箱へ移す</button>
             </form>
         </section>
     @endif
