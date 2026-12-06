@@ -72,12 +72,70 @@ if (reviewForm) {
         note.hidden = !reviewForm.querySelector('[data-review-field][data-needs-review]');
     };
 
-    reviewForm.addEventListener('change', ({ target }) => {
+    // 医療機関: 一覧から選ぶか、一覧にない名前を入力する（確定時に新規登録）。どちらかがあれば要確認を外す。
+    const providerField = reviewForm.querySelector('[data-review-field=provider]');
+    const providerSelect = providerField?.querySelector('select[name=medical_provider_id]');
+    const newProvider = providerField?.querySelector('#new_provider_name');
+    const newProviderNote = providerField?.querySelector('[data-new-provider-note]');
+    const providerSearch = providerField?.querySelector('[data-master-search]');
+    const updateProvider = () => {
+        const hasNew = newProvider.value.trim() !== '' && providerSelect.value === '';
+        newProviderNote.hidden = !hasNew;
+        updateReview(providerField, providerSelect.value === '' && newProvider.value.trim() === '');
+    };
+    if (providerField && providerSelect && newProvider && newProviderNote) {
+        providerSelect.addEventListener('change', () => {
+            if (providerSelect.value !== '') {
+                newProvider.value = '';
+            }
+            updateProvider();
+        });
+        newProvider.addEventListener('input', () => {
+            if (newProvider.value.trim() !== '' && providerSelect.value !== '') {
+                providerSelect.value = '';
+                providerSelect.dispatchEvent(new Event('change'));
+            }
+            updateProvider();
+        });
+        // 絞り込み欄に入れた名前を、そのまま新しい医療機関として使えるようにする。
+        if (providerSearch) {
+            const useSearch = document.createElement('button');
+            useSearch.type = 'button';
+            useSearch.className = 'button-secondary receipt-use-search';
+            useSearch.hidden = true;
+            providerSearch.closest('[data-master-select]').append(useSearch);
+            providerSearch.addEventListener('input', () => {
+                const term = providerSearch.value.trim();
+                useSearch.hidden = term === '';
+                useSearch.textContent = `「${term}」を新しく登録する`;
+            });
+            useSearch.addEventListener('click', () => {
+                newProvider.value = providerSearch.value.trim();
+                providerSelect.value = '';
+                newProvider.dispatchEvent(new Event('input'));
+                useSearch.hidden = true;
+                newProvider.focus();
+            });
+        }
+    }
+
+    const onEdit = ({ target }) => {
         const field = target.closest('[data-review-field]');
         if (field === category || target === excluded) {
             updateReview(category, !excluded.checked && !category.querySelector('input:checked'));
+        } else if (field === providerField) {
+            if (providerSelect && newProvider) {
+                updateProvider();
+            }
         } else if (field && !target.matches('[data-master-search]')) {
             updateReview(field, target.value.trim() === '');
+        }
+    };
+    reviewForm.addEventListener('change', onEdit, true);
+    // 入力の途中でも、値が入れば要確認の表示を外す（スマートフォンでは change が確定まで遅れるため）。
+    reviewForm.addEventListener('input', (event) => {
+        if (event.target.matches('input[type=text], input[inputmode=numeric], input[type=date]')) {
+            onEdit(event);
         }
     }, true);
 }

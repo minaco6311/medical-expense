@@ -11,10 +11,12 @@
     $categoryLabels = \App\Enums\ExpenseCategory::options();
     $selectedFamily = $field('family_member_id', $effective['family_member_id']);
     $selectedProvider = $field('medical_provider_id', $effective['medical_provider_id']);
+    $newProviderName = (string) $field('new_provider_name', blank($selectedProvider) ? $suggestions['newProvider']['name'] : '');
+    $newProviderType = (string) $field('new_provider_type', $suggestions['newProvider']['type']);
     $paidOn = $field('paid_on', $effective['paid_on']);
     $paidAmount = $field('paid_amount', $effective['paid_amount']);
     $review = [
-        'provider' => blank($selectedProvider),
+        'provider' => blank($selectedProvider) && blank($newProviderName),
         'patient' => blank($selectedFamily),
         'date' => blank($paidOn) || (count($candidates['date']) > 1 && $expense->paid_on === null && ! session()->hasOldInput('paid_on')),
         'amount' => blank($paidAmount) || ($suggestions['amountRequiresReview'] && $expense->paid_amount === null
@@ -158,16 +160,36 @@
                         <div class="receipt-review-field" data-review-field="provider" @if ($review['provider']) data-needs-review @endif>
                             <x-master-select kind="provider" name="medical_provider_id" label="医療機関・交通機関（交通費は交通機関）"
                                              :selected="$selectedProvider" />
-                            @if ($candidates['provider'] && $suggestions['providers'] === [] && $effective['medical_provider_id'] === null)
-                                @if ($suggestions['possibleProviders'])
-                                    <p><small>名前が似ている登録: {{ implode('、', array_map(fn ($provider) => $provider->name, $suggestions['possibleProviders'])) }}。同じ医療機関なら一覧から選んでください。</small></p>
-                                @else
-                                    <p><small>医療機関の候補に一致する登録がありません。</small></p>
-                                @endif
-                                <p><a class="button button-secondary" href="{{ route('medical-providers.create', ['receipt_draft' => $draft->id]) }}">候補から医療機関を登録</a></p>
-                            @elseif (count($suggestions['providers']) > 1)
+                            @if (count($suggestions['providers']) > 1)
                                 <p class="receipt-check">一致する医療機関が複数あります。画像を見て選んでください。</p>
+                            @elseif ($suggestions['possibleProviders'] && blank($selectedProvider))
+                                <p><small>名前が似ている登録: {{ implode('、', array_map(fn ($provider) => $provider->name, $suggestions['possibleProviders'])) }}。同じ医療機関なら上の一覧から選んでください。</small></p>
+                            @elseif ($candidates['provider'] && $suggestions['providers'] === [] && blank($selectedProvider))
+                                <p><small>読み取った医療機関名に一致する登録がありません。下の名前を確認すると、確定と同時に新しく登録します。</small></p>
                             @endif
+
+                            {{-- 未登録の医療機関・薬局は、ここに名称を入力すると「確認して確定」と同時に登録される。 --}}
+                            <div class="receipt-new-provider" data-new-provider>
+                                <label for="new_provider_name">一覧にない場合：医療機関・薬局の名前を入力</label>
+                                <input id="new_provider_name" name="new_provider_name" type="text" maxlength="100" autocomplete="off"
+                                       value="{{ $newProviderName }}" placeholder="例：〇〇クリニック、〇〇薬局 △△店"
+                                       aria-describedby="new-provider-help">
+                                <div class="receipt-new-provider-type">
+                                    <label for="new_provider_type">種別</label>
+                                    <select id="new_provider_type" name="new_provider_type">
+                                        @foreach (\App\Services\Receipts\Drafts\ReceiptDraftReview::NEW_PROVIDER_TYPES as $type)
+                                            <option value="{{ $type }}" @selected($newProviderType === $type)>{{ \App\Enums\MedicalProviderType::from($type)->label() }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <p id="new-provider-help" class="receipt-new-provider-note" data-new-provider-note @if (blank($newProviderName) || filled($selectedProvider)) hidden @endif>
+                                    <span class="receipt-new-badge">新規登録</span>
+                                    「確認して確定」で、この名前を医療機関として登録し、この医療費に使います。同じ名前の登録があればそれを使います。
+                                </p>
+                                @if (filled($newProviderName) && blank(old('new_provider_name')) && $suggestions['newProvider']['name'] === $newProviderName)
+                                    <p><small>読み取った名前です。画像と違う場合は書き直してください。</small></p>
+                                @endif
+                            </div>
                         </div>
 
                         <div class="receipt-payment-fields">

@@ -12,22 +12,35 @@ final class ReceiptTextParser
 {
     private const WORD = '\p{Han}\p{Hiragana}\p{Katakana}ー々・A-Za-z0-9';
 
-    private const PROVIDER_SUFFIX = '医療センター|クリニック|診療所|病院|医院|歯科|薬局|整骨院|接骨院|治療院';
+    private const PROVIDER_SUFFIX = '医療センター|クリニック|診療所|病院|医院|歯科|薬局|ファーマシー|ドラッグストア|整骨院|接骨院|治療院|鍼灸院'
+        .'|心療内科|内科|整形外科|外科|小児科|皮膚科|眼科|耳鼻咽喉科|耳鼻科|産婦人科|婦人科|泌尿器科|精神科|デンタルオフィス'
+        .'|保健センター|健診センター|検診センター|訪問看護ステーション';
+
+    /** 支店名を伴うことが多い薬局・ドラッグストア（例: 「〇〇薬局 △△店」）。 */
+    private const BRANCH_SUFFIX = '薬局|ファーマシー|ドラッグストア';
+
+    /** 医療機関名ではなく診療科などの見出し。 */
+    private const PROVIDER_NOT_NAME = '\\A(?:診療科|受診科|科名|診療内容|担当科|標榜科)';
 
     private const EXCLUDED_LABEL = '保険点数|合計点数|総点数|点数|総医療費|医療費総額|お?預(?:か)?り金|お?預(?:か)?り|お釣り|お釣|おつり|釣り銭|釣銭|つり銭|お返し';
 
     private const PAID_LABEL = '領収(?:金額合計|額合計|金額|額)|(?:今回(?:の)?)?お?支払[い]?(?:金額|額|金)|合計領収(?:金額|額)';
 
-    private const PAYABLE_LABEL = '合計金額|合計額|ご?請求(?:金額|額)|窓口(?:負担|支払)(?:金額|額)?|(?:患者|自己|本人)負担(?:金額|額|金)';
+    private const PAYABLE_LABEL = '合計金額|合計額|ご?請求(?:金額|額)|今回(?:ご)?請求(?:金額|額)?|請求合計|窓口(?:負担|支払)(?:金額|額)?|(?:患者|自己|本人)負担(?:金額|額|金)'
+        .'|一部負担金(?:額)?|負担(?:金)?額|お会計|総合計|お買上(?:げ)?(?:金額|額|合計)?|合計';
 
     private const DATE_LABEL = '(?:支払[い]?|領収|会計|発行|診療|受診)(?:年月)?日';
 
     private const SEPARATOR = '[\s:|=]*';
 
-    private const NAME_LABEL = '患者氏名|患者名|氏名|お名前|名前';
+    private const NAME_LABEL = '患者氏名|患者名|受診者氏名|受診者名|受診者|氏名|お名前|名前';
 
     /** @return array{provider: list<string>, patient: list<string>, date: list<string>, amount: list<int>, category: list<string>, preferred_date?: string, preferred_category?: string, amount_requires_review?: true} */
-    public function parse(string $text): array
+    /**
+     * @param  array{providers?: list<string>, patients?: list<string>}  $known  所有者が登録済みの医療機関名・家族名。
+     *                                                                     本文に含まれていれば最優先の候補にする。
+     */
+    public function parse(string $text, array $known = []): array
     {
         $ranked = array_fill_keys(['provider', 'patient', 'date', 'amount', 'category'], []);
 
@@ -36,9 +49,11 @@ final class ReceiptTextParser
         foreach (explode("\f", $text) as $pass) {
             $lines = $this->lines($pass);
             $headers[] = array_slice($lines, 0, 16);
+            $compactPass = $this->compactText($lines);
             $passCandidates = [
-                'provider' => $this->providers($lines),
-                'patient' => $this->patients($lines),
+                // 読み取った表記を表示に使い、登録済みの名称と一致したものは優先度だけを上げる（同じ正規化キーは1つにまとまる）。
+                'provider' => [...$this->providers($lines), ...$this->knownIn($compactPass, $known['providers'] ?? [], true)],
+                'patient' => [...$this->patients($lines), ...$this->knownIn($compactPass, $known['patients'] ?? [], false)],
                 'date' => $this->dates($lines),
                 'amount' => $this->amounts($lines),
                 'category' => $this->categories($lines),
@@ -91,6 +106,9 @@ final class ReceiptTextParser
             if ($field === 'provider') {
                 $values = array_values(array_filter($values, fn (string $name): bool =>
                     ! str_ends_with($name, '歯科') || ! in_array($name.'医院', $values, true)));
+                // 「〇〇薬局」と「〇〇薬局△△店」が両方あれば支店名つきを残す。
+                $values = array_values(array_filter($values, fn (string $name): bool => ! array_filter($values,
+                    fn (string $other): bool => $other !== $name && str_starts_with($other, $name) && str_ends_with($other, '店'))));
             }
             $ranked[$field] = array_slice($values, 0, 5);
         }
@@ -151,11 +169,19 @@ final class ReceiptTextParser
                 $compact = preg_replace('/\s+/u', '', $cell) ?? $cell;
                 $compact = preg_replace('/\A(?:保険医療機関|医療機関名?|病院名|医院名|施設名|機関名|発行者|領収書|領収証)[:=]?/u', '', $compact) ?? $compact;
                 $compact = preg_replace('/\A(?:[\p{Han}]{0,2})法人(?:社団|財団)(?:[^()]{1,24}?(?:会|法人))?[()・]*|\A医療法人(?:[^()]{1,24}?(?:会|法人))?[()・]*/u', '', $compact) ?? $compact;
+                $compact = self::fixKatakana($compact);
+                if (preg_match('/'.self::PROVIDER_NOT_NAME.'/u', $compact)) {
+                    continue;
+                }
+                if (preg_match('/(?<!['.self::WORD.'])(['.self::WORD.']{1,45}(?:'.self::BRANCH_SUFFIX.')['.self::WORD.']{1,12}店)(?!['.self::WORD.'])/u', $compact, $branch) === 1
+                    && $this->namedFacility(self::trimName($branch[1]))) {
+                    $found[] = [self::trimName($branch[1]), 3];
+                }
                 // 末尾の長い候補を優先する。「歯科医院」の途中で「歯科」に切らない。
                 if (preg_match('/(?<!['.self::WORD.'])(['.self::WORD.']{1,45}(?:'.self::PROVIDER_SUFFIX.'))/u', $compact, $m) !== 1) {
                     continue;
                 }
-                $name = $m[1];
+                $name = self::trimName($m[1]);
                 if (! $this->namedFacility($name)) {
                     continue;
                 }
@@ -185,7 +211,47 @@ final class ReceiptTextParser
 
     private function namedFacility(string $name): bool
     {
-        return ! in_array($name, ['医療機関', '保険薬局', '調剤薬局', '歯科医院', '歯科診療所'], true);
+        return ! in_array($name, ['医療機関', '保険薬局', '調剤薬局', '歯科医院', '歯科診療所', '保険医療機関'], true)
+            && preg_match('/'.self::PROVIDER_NOT_NAME.'/u', $name) !== 1;
+    }
+
+    /** 罫線や箇条書きの記号が名前の前後に付いた場合に取り除く。 */
+    private static function trimName(string $name): string
+    {
+        return preg_replace('/\A[・ー]+|[・]+\z/u', '', $name) ?? $name;
+    }
+
+    /** OCR で崩れやすいカタカナ（長音記号・小さいッ）を直す。 */
+    private static function fixKatakana(string $value): string
+    {
+        $value = preg_replace('/(?<=\p{Katakana})[\-一ｰ‐―−~〜](?=\p{Katakana}|\z|店)/u', 'ー', $value) ?? $value;
+
+        return str_replace(['クリニツク', 'クリニッタ', 'ファ一マシ一', 'フアーマシー', 'ドラツグ'], ['クリニック', 'クリニック', 'ファーマシー', 'ファーマシー', 'ドラッグ'], $value);
+    }
+
+    /** @param list<string> $lines */
+    private function compactText(array $lines): string
+    {
+        return self::fixKatakana(NameNormalizer::normalize(str_replace('|', '', implode('', $lines))));
+    }
+
+    /**
+     * 登録済みの名称が本文中にあれば最優先の候補にする（登録名をそのまま返す）。
+     *
+     * @param  list<string>  $names
+     * @return list<array{string, int}>
+     */
+    private function knownIn(string $compact, array $names, bool $facility): array
+    {
+        $found = [];
+        foreach ($names as $name) {
+            $key = $facility ? NameNormalizer::facility($name) : NameNormalizer::normalize($name);
+            if (mb_strlen($key) >= ($facility ? 3 : 2) && str_contains($compact, self::fixKatakana($key))) {
+                $found[] = [$name, 6];
+            }
+        }
+
+        return $found;
     }
 
     /** @param list<string> $lines @return list<array{string, int}> */
@@ -251,6 +317,15 @@ final class ReceiptTextParser
                         $values[] = $this->fromEra($x[1], $x[2] === '元' ? 1 : (int) $x[2], (int) $x[3], (int) $x[4]);
                     }
                 }
+                // 元号を省いた「8年12月4日」は令和として読む（生年月日・有効期限は上で除外済み）。
+                if (preg_match_all('/(?<!\d|令和|平成|昭和|元)(\d{1,2})年(\d{1,2})月(\d{1,2})日/u', $part, $m, PREG_SET_ORDER)) {
+                    foreach ($m as $x) {
+                        $reiwa = $this->fromEra('令和', (int) $x[1], (int) $x[2], (int) $x[3]);
+                        if ($reiwa !== null && $reiwa <= date('Y-m-d', time() + 86400)) {
+                            $values[] = $reiwa;
+                        }
+                    }
+                }
                 if (preg_match_all('/(?<![A-Za-z0-9])([RHS])(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{1,2})(?!\d)/iu', $part, $m, PREG_SET_ORDER)) {
                     foreach ($m as $x) {
                         $values[] = $this->fromEra(['R' => '令和', 'H' => '平成', 'S' => '昭和'][strtoupper($x[1])], (int) $x[2], (int) $x[3], (int) $x[4]);
@@ -302,7 +377,7 @@ final class ReceiptTextParser
     {
         $paid = self::PAID_LABEL;
         $labels = self::EXCLUDED_LABEL.'|'.$paid.'|'.self::PAYABLE_LABEL;
-        $pattern = '/('.$labels.')'.self::SEPARATOR.'(?:\(円\)\s*)?(?:[¥￥\\\\]|金)?\s*(\d{1,3}(?:[,.]\d{3})+|\d+)(?![\d,.\/\-])(?:\s*円)?(?!\s*(?:点|割|%))/u';
+        $pattern = '/('.$labels.')'.self::SEPARATOR.'(?:\(円\)\s*)?(?:[¥￥\\\\Y]|金)?\s*(\d{1,3}(?:[,.]\d{3})+|\d+)(?![\d,.\/\-])(?:\s*円)?(?!\s*(?:点|割|%))/u';
         $found = [];
         foreach ($this->withFollowingValue($lines, $paid.'|'.self::PAYABLE_LABEL) as $line) {
             $line = preg_replace('/\s+/u', '', $line) ?? $line;

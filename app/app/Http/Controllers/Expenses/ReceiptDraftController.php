@@ -192,13 +192,16 @@ final class ReceiptDraftController
             return $this->backWithInput($request, $model)->with('confirmations', $e->messages);
         }
 
+        $created = $this->review->createdProvider;
+        $providerNote = $created !== null ? sprintf('医療機関「%s」を新しく登録しました。', $created->name) : '';
+
         if (! $final) {
-            return redirect()->route('drafts.show', $model)->with('status', '下書きとして保存しました（まだ確定していません）。');
+            return redirect()->route('drafts.show', $model)->with('status', $providerNote.'下書きとして保存しました（まだ確定していません）。');
         }
 
         $member = FamilyMember::query()->ownedBy($user)->whereKey($expense->family_member_id)->first();
 
-        return redirect()->route('drafts.index')->with('status', sprintf(
+        return redirect()->route('drafts.index')->with('status', $providerNote.sprintf(
             '%s の医療費 %s 円を登録しました。続けて撮影できます。',
             $member?->name ?? '家族',
             number_format((int) $expense->paid_amount),

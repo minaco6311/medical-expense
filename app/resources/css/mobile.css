@@ -274,3 +274,14 @@
 .receipt-delete-trigger::-webkit-details-marker { display: none; }
 .receipt-delete form { margin-top: .45rem; padding: .7rem; border-radius: .65rem; background: var(--danger-bg); }
 .receipt-delete-submit { background: var(--danger); color: var(--surface); }
+
+/* 確認画面: 一覧にない医療機関・薬局をその場で登録する欄 */
+.receipt-new-provider { display: grid; gap: .35rem; margin-block-start: .6rem; padding-block-start: .6rem; border-top: 1px dashed var(--border); }
+.receipt-new-provider input[type=text] { width: 100%; min-height: 44px; }
+.receipt-new-provider-type { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.receipt-new-provider-type select { min-height: 44px; }
+.receipt-new-provider-note { margin: 0; }
+.receipt-new-provider-note[hidden], .receipt-use-search[hidden] { display: none; }
+.receipt-new-badge { display: inline-block; padding: .1rem .45rem; margin-inline-end: .3rem; border-radius: .35rem; background: var(--ink); color: #fff; font-size: .85em; font-weight: 650; }
+.receipt-use-search { margin-block-start: .4rem; min-height: 44px; }
+.receipt-review-field[data-needs-review] .receipt-new-provider input[type=text] { border-color: var(--review-border); }

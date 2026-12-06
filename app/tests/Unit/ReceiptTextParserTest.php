@@ -157,4 +157,47 @@ class ReceiptTextParserTest extends TestCase
         $this->assertSame([0], $c['amount']);
         $this->assertTrue($c['amount_requires_review']);
     }
+
+    // ---- 実際の領収書に近い表記 ------------------------------------------------------------------
+
+    public function test_reads_clinic_department_and_pharmacy_branch_names(): void
+    {
+        $this->assertSame(['見本ひかり内科'], $this->parse("見本ひかり内科\n診療科: 内科\n")['provider']);
+        $this->assertSame(['標本中央病院'], $this->parse("・標本中央病院\n")['provider'], '先頭の記号は名前に含めない');
+        $this->assertSame(['標本さくら薬局駅前店'], $this->parse("標本さくら薬局 駅前店\n調剤明細書\n")['provider']);
+        $this->assertSame(['見本ファーマシー'], $this->parse("見本ファ一マシ一\n")['provider']);
+        $this->assertSame(['見本ひかりクリニック'], $this->parse("見本ひかりクリニツク\n")['provider']);
+        $this->assertSame(['見本あおば皮膚科'], $this->parse("医療法人社団 見本会 見本あおば皮膚科\n")['provider']);
+        $this->assertSame([], $this->parse("診療科 内科\n担当科 外科\n")['provider'], '診療科の見出しは医療機関名にしない');
+    }
+
+    public function test_reads_common_payment_labels_on_real_receipts(): void
+    {
+        $this->assertSame([2340], $this->parse("一部負担金 2,340円\n保険点数 780点\n")['amount']);
+        $this->assertSame([1230], $this->parse("負担額 ¥1,230\n")['amount']);
+        $this->assertSame([980], $this->parse("今回請求額\n980円\n")['amount']);
+        $this->assertSame([4500], $this->parse("お会計 Y4,500\n")['amount']);
+        $this->assertSame([3600], $this->parse("合計点数 1200\n合計 12,000\n領収金額 3,600円\n")['amount'], '領収額があれば合計は使わない');
+    }
+
+    public function test_reads_dates_without_era_name_as_reiwa(): void
+    {
+        $this->assertSame(['2024-02-29'], $this->parse("領収日 6年2月29日\n")['date']);
+        $this->assertSame([], $this->parse("生年月日 45年1月2日\n")['date']);
+    }
+
+    public function test_reads_patient_after_examinee_label(): void
+    {
+        $this->assertSame(['テスト ハナコ'], $this->parse("受診者名: テスト ハナコ\n")['patient']);
+    }
+
+    public function test_registered_names_found_in_the_text_come_first(): void
+    {
+        $known = ['providers' => ['医療法人 見本会 見本ひかり内科', '合成クリニック'], 'patients' => ['合成花子', 'ゴウセイハナコ']];
+        $c = (new ReceiptTextParser)->parse("見 本 ひ か り 内 科 TEL 000\n合成 花子 様\n領収金額 100円\n", $known);
+
+        $this->assertSame('医療法人 見本会 見本ひかり内科', $c['provider'][0]);
+        $this->assertNotContains('合成クリニック', $c['provider']);
+        $this->assertSame('合成 花子', $c['patient'][0], '表示は読み取った表記、照合は登録名と同じ正規化キー');
+    }
 }

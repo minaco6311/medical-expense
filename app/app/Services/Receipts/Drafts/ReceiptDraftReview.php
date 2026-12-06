@@ -16,6 +16,7 @@ use App\Services\Expenses\ExpenseFormValidator;
 use App\Services\Expenses\ExpenseRecorder;
 use App\Support\NameNormalizer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * 下書きの確認画面のための材料（候補・既存マスタとの照合・欠損項目）と、修正しての保存・確定・重複警告。
@@ -28,6 +29,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReceiptDraftReview
 {
+    /** 新しい医療機関として登録するときに選べる種別（交通費のときは交通機関）。 */
+    public const NEW_PROVIDER_TYPES = ['hospital', 'dental', 'pharmacy', 'care', 'other'];
+
+    /** 直近の save() で新規登録した医療機関（既存を使った場合は null）。 */
+    public ?MedicalProvider $createdProvider = null;
+
     public function __construct(
         private readonly ExpenseRecorder $recorder,
         private readonly ExpenseFormValidator $validator,
@@ -57,6 +64,8 @@ final class ReceiptDraftReview
         [$providers, $possibleProviders] = $this->matchProviders($providerMasters, $candidates['provider']);
 
         $amountRequiresReview = ($raw['amount_requires_review'] ?? false) === true;
+        // 一致する登録がない読み取り結果は、その場で新規登録できるよう名称と種別の初期値にする。
+        $newProviderName = $providers === [] && $candidates['provider'] !== [] ? $candidates['provider'][0] : '';
         $prefill = [
             'family_member_id' => count($families) === 1 ? (int) $families[0]->getKey() : null,
             'medical_provider_id' => count($providers) === 1 ? (int) $providers[0]->getKey() : null,
@@ -66,7 +75,22 @@ final class ReceiptDraftReview
                 ? [$raw['preferred_category']] : [],
         ];
 
-        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'amountRequiresReview');
+        $newProvider = ['name' => $newProviderName, 'type' => self::guessProviderType($newProviderName)];
+
+        return compact('candidates', 'families', 'providers', 'possibleProviders', 'prefill', 'amountRequiresReview', 'newProvider');
+    }
+
+    /** 名称の末尾などから医療機関の種別を推定する（利用者が変更できる初期値）。 */
+    public static function guessProviderType(string $name): string
+    {
+        $name = NameNormalizer::normalize($name);
+
+        return match (true) {
+            preg_match('/薬局|ファーマシー|ドラッグ|調剤/u', $name) === 1 => MedicalProviderType::Pharmacy->value,
+            preg_match('/歯科|デンタル/u', $name) === 1 => MedicalProviderType::Dental->value,
+            preg_match('/介護|訪問看護|デイサービス/u', $name) === 1 => MedicalProviderType::Care->value,
+            default => MedicalProviderType::Hospital->value,
+        };
     }
 
     /**
@@ -95,16 +119,91 @@ final class ReceiptDraftReview
         abort_unless($expense->isDraft(), 404);
 
         $input['status'] = ($confirm ? ExpenseStatus::Confirmed : ExpenseStatus::Draft)->value;
-        $attributes = $this->validator->validate($input, $owner, $expense);
+        $this->createdProvider = null;
+        $newProvider = $this->newProviderInput($input);
+        // 新しい医療機関がなければ従来どおり先に検証する。あれば登録と同じトランザクション内で検証する。
+        $attributes = $newProvider === null ? $this->validator->validate($input, $owner, $expense) : null;
 
-        return DB::transaction(function () use ($owner, $expense, $attributes, $confirmed): MedicalExpense {
+        $created = null;
+        $saved = DB::transaction(function () use ($owner, $expense, $input, $attributes, $confirmed, $newProvider, &$created): MedicalExpense {
             $this->recorder->lockOwner($owner);
             $current = MedicalExpense::query()->ownedBy($owner)->findOrFail($expense->id);
+            if (! $current->isDraft()) {
+                return $current;
+            }
 
-            return $current->isDraft()
-                ? $this->recorder->update($owner, $current, $attributes, $confirmed)
-                : $current;
+            if ($newProvider !== null) {
+                // 所有者ロック内で同名の登録を探すので、同時に確定しても重複登録しない。
+                [$provider, $created] = $this->findOrCreateProvider($owner, $newProvider['name'], $newProvider['type']);
+                $input['medical_provider_id'] = (string) $provider->getKey();
+                // 検証・確認・保存のどれかで失敗すると、医療機関の登録も取り消される。
+                $attributes = $this->validator->validate($input, $owner, $current);
+            }
+
+            return $this->recorder->update($owner, $current, $attributes, $confirmed);
         });
+        $this->createdProvider = $created;
+
+        return $saved;
+    }
+
+    /**
+     * 医療機関が未選択で、新しい名称が入力されていれば [name, type] を返す。
+     *
+     * @param  array<string, mixed>  $input
+     * @return array{name: string, type: string}|null
+     */
+    private function newProviderInput(array $input): ?array
+    {
+        if (filled($input['medical_provider_id'] ?? null)) {
+            return null;
+        }
+        $name = NameNormalizer::clean(is_string($input['new_provider_name'] ?? null) ? $input['new_provider_name'] : '');
+        if ($name === '') {
+            return null;
+        }
+        if (mb_strlen($name) > 100) {
+            throw ValidationException::withMessages(['new_provider_name' => '医療機関名は100文字以内で入力してください。']);
+        }
+        if (NameNormalizer::normalize($name) === '') {
+            throw ValidationException::withMessages(['new_provider_name' => '医療機関名を入力してください。']);
+        }
+
+        $type = ($input['kind'] ?? null) === 'transit'
+            ? MedicalProviderType::Transit->value
+            : (is_string($input['new_provider_type'] ?? null) ? $input['new_provider_type'] : '');
+        if ($type !== MedicalProviderType::Transit->value && ! in_array($type, self::NEW_PROVIDER_TYPES, true)) {
+            $type = self::guessProviderType($name);
+        }
+
+        return ['name' => $name, 'type' => $type];
+    }
+
+    /**
+     * 同じ所有者の同名（正規化後、または法人格を除いた施設名が一致）の登録があれば使い、なければ登録する。
+     *
+     * @return array{MedicalProvider, MedicalProvider|null} [使う医療機関, 新規登録したもの]
+     */
+    private function findOrCreateProvider(User $owner, string $name, string $type): array
+    {
+        $normalized = NameNormalizer::normalize($name);
+        $facility = NameNormalizer::facility($name);
+        $transit = $type === MedicalProviderType::Transit->value;
+        $existing = MedicalProvider::query()->ownedBy($owner)
+            ->where('type', $transit ? '=' : '!=', MedicalProviderType::Transit->value)
+            ->orderByRaw('archived_at is not null')->orderBy('id')->get()
+            ->first(fn (MedicalProvider $provider): bool => $provider->normalized_name === $normalized
+                || (mb_strlen($facility) >= 2 && NameNormalizer::facility($provider->name) === $facility));
+
+        if ($existing !== null) {
+            $existing->unarchive();
+
+            return [$existing, null];
+        }
+
+        $provider = $owner->medicalProviders()->create(['name' => $name, 'type' => $type]);
+
+        return [$provider, $provider];
     }
 
     /**

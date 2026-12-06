@@ -35,15 +35,27 @@
 
 ### 更新のデプロイ
 
-Macで `main` にcommitし、GitHubにpushしてから、Session Managerで以下を実行します。
+EC2（t4g.medium、CPUクレジットstandard）でイメージをビルドするとCPUクレジットを使い切り、直後のOCRが遅くなります。2026-12-06以降は、Mac（Apple Silicon、arm64）でビルドしたイメージを転送します。
 
-```sh
-sudo -i
-cd /opt/medical-expense/app
-git pull --ff-only
-docker compose -f compose.production.yaml up -d --build --wait
-docker compose -f compose.production.yaml exec -T php php artisan migrate --force
-```
+1. Macで `main` にcommitしてGitHubにpushし、本番用イメージをビルドして保存します（ビルド用のダミー値は秘密情報ではありません）。
+   ```sh
+   cd ~/Documents/ai-auto/projects/medical-expense
+   SITE_ADDRESS=build APP_URL=https://build APP_KEY=build DB_PASSWORD=build AWS_BUCKET=build \
+     docker compose -f compose.production.yaml build php web
+   docker save medical-expense-prod-php medical-expense-prod-web | gzip > /tmp/medical-images.tar.gz
+   aws s3 cp /tmp/medical-images.tar.gz s3://medical-expense-prod-564208780959/deploy/ --profile room404-login
+   ```
+2. EC2ロールに `deploy/*` の読み取りを一時的に付けます（`medical-expense-deploy-read-temporary`）。Session Managerで以下を実行し、終わったら一時ポリシーとS3の `deploy/` を削除します（`deploy/` はライフサイクルで1日後にも消えます）。
+   ```sh
+   sudo -i
+   cd /opt/medical-expense/app
+   git pull --ff-only
+   aws s3 cp s3://medical-expense-prod-564208780959/deploy/medical-images.tar.gz - | gunzip | docker load
+   docker compose -f compose.production.yaml up -d --no-build --wait
+   docker compose -f compose.production.yaml exec -T php php artisan migrate --force
+   ```
+
+EC2上でビルドする場合は `docker compose -f compose.production.yaml up -d --build --wait` でも反映できます（CPUクレジットが回復するまでOCRが遅くなります）。
 
 起動時に `APP_KEY` の有無、デバッグ無効、合成ログイン無効を確認し、条件を満たさない場合は起動しません。ビューと設定のキャッシュは起動のたびに作り直します。
 

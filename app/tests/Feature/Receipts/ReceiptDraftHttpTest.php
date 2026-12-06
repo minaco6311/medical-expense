@@ -154,7 +154,8 @@ class ReceiptDraftHttpTest extends DraftTestCase
             ->assertSee('読み取れなかった項目')
             ->assertSee('支払額')
             ->assertSee('一致する家族が登録されていません')
-            ->assertSee('一致する登録がありません');
+            ->assertSee('一致する登録がありません')
+            ->assertSee('value="未登録病院"', false);
     }
 
     public function test_matches_excel_name_and_corporate_prefix_without_matching_partial_patient_names(): void

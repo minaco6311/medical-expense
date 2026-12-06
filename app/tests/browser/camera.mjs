@@ -86,7 +86,7 @@ for (const viewport of viewports) {
     assert.equal(await state(page), 'stopped');
     assert.ok(await allStopped(page), '使用後はすべてのトラックを停止する');
     assert.equal(await page.locator('#camera').evaluate((input) => input.files.length), 1);
-    assert.equal(await page.locator('#camera').evaluate((input) => input.files[0].type), 'image/jpeg');
+    assert.match(await page.locator('#camera').evaluate((input) => input.files[0].type), /^image\/(jpeg|png|webp)$/);
     await page.getByText('撮影済み 1枚').waitFor();
 
     // 続けて撮影 → キャンセルでは枚数が増えず、カメラは止まる

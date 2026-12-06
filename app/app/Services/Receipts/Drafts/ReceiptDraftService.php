@@ -3,7 +3,10 @@
 namespace App\Services\Receipts\Drafts;
 
 use App\Enums\DraftState;
+use App\Enums\MedicalProviderType;
+use App\Models\FamilyMember;
 use App\Models\MedicalExpense;
+use App\Models\MedicalProvider;
 use App\Models\Receipt;
 use App\Models\ReceiptDraft;
 use App\Models\User;
@@ -203,7 +206,7 @@ final class ReceiptDraftService
             if (trim($text) === '') {
                 $failure = 'no_text';
             } else {
-                $candidates = $this->parser->parse($text);
+                $candidates = $this->parser->parse($text, $this->knownNames($owner));
                 if (ReceiptTextParser::isEmpty($candidates)) {
                     $failure = 'no_candidates';
                     $candidates = null;
@@ -402,5 +405,22 @@ final class ReceiptDraftService
     public static function newOperationId(): string
     {
         return (string) Str::uuid();
+    }
+
+    /**
+     * OCR 本文と照合する、所有者の登録済み名称（アーカイブ済み・交通機関を除く）。
+     *
+     * @return array{providers: list<string>, patients: list<string>}
+     */
+    private function knownNames(User $owner): array
+    {
+        $providers = MedicalProvider::query()->ownedBy($owner)->active()
+            ->where('type', '!=', MedicalProviderType::Transit->value)
+            ->get(['name', 'excel_name']);
+        $families = FamilyMember::query()->ownedBy($owner)->active()->get(['name', 'excel_name']);
+        $names = fn ($records): array => array_values(array_unique(array_filter($records->flatMap(
+            fn ($record): array => [$record->name, $record->excel_name])->all(), fn ($name): bool => filled($name))));
+
+        return ['providers' => $names($providers), 'patients' => $names($families)];
     }
 }

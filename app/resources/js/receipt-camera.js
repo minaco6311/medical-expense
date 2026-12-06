@@ -6,7 +6,8 @@
  * - 画像はサーバーへ送信するまで端末内だけで扱い、カメラは閉じたとき・画面を離れたときに必ず停止する。
  * - getUserMedia を使えない環境、または利用者が拒否した場合は、端末のカメラアプリを開く input に切り替える。
  */
-const JPEG_QUALITY = 0.92;
+const JPEG_QUALITY = 0.95;
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const supportsDirectCamera = () => window.isSecureContext
     && typeof navigator.mediaDevices?.getUserMedia === 'function'
@@ -34,6 +35,25 @@ const cameraErrorMessage = (error) => {
         return 'カメラを起動できませんでした。「端末のカメラアプリで撮影」か、写真ライブラリから選んでください。';
     }
 };
+
+// 高画素のセンサーでもサーバーの上限（画素数・容量）に収まるよう、長辺 MAX_EDGE に縮める。
+const MAX_EDGE = 4096;
+const MAX_BYTES = 8 * 1024 * 1024;
+async function fitForUpload(blob) {
+    const bitmap = await createImageBitmap(blob);
+    const longEdge = Math.max(bitmap.width, bitmap.height);
+    if (longEdge <= MAX_EDGE && blob.size <= MAX_BYTES) {
+        bitmap.close();
+        return blob;
+    }
+    const scale = Math.min(1, MAX_EDGE / longEdge);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+}
 
 function setupReceiptCamera(root) {
     const input = root.querySelector('#camera');
@@ -115,8 +135,10 @@ function setupReceiptCamera(root) {
                     audio: false,
                     video: {
                         facingMode: { ideal: 'environment' },
-                        width: { ideal: 3840 },
-                        height: { ideal: 2160 },
+                        // 領収書は縦長の紙なので、写真と同じ 4:3 で最大解像度を求める（文字の読み取り精度のため）。
+                        width: { ideal: 4032 },
+                        height: { ideal: 3024 },
+                        aspectRatio: { ideal: 4 / 3 },
                     },
                 });
                 if (!dialog.open || document.visibilityState === 'hidden') {
@@ -163,35 +185,57 @@ function setupReceiptCamera(root) {
         void startStream();
     });
 
-    shoot.addEventListener('click', () => {
-        if (!stream || video.videoWidth === 0) {
-            return;
-        }
+    const showShot = (blob) => {
+        discardShot();
+        shot = blob;
+        shotUrl = URL.createObjectURL(blob);
+        still.src = shotUrl;
+        still.hidden = false;
+        video.hidden = true;
+        shoot.hidden = true;
+        retake.hidden = false;
+        use.hidden = false;
+        status.textContent = '文字が読めるか確認し、「この写真を使う」か「撮り直す」を選んでください。';
+        setState('captured');
+        // 確認中はカメラを止める（撮り直すときに再開する）。
+        stopStream();
+    };
+
+    const frameBlob = () => new Promise((resolve) => {
         const canvas = document.createElement('canvas');
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY);
+    });
+
+    // 対応環境（Android の Chrome など）では、映像のフレームではなくセンサーの静止画で撮る。
+    const stillPhoto = async () => {
+        const track = stream?.getVideoTracks()[0];
+        if (typeof window.ImageCapture !== 'function' || !track) {
+            return null;
+        }
+        try {
+            const blob = await new window.ImageCapture(track).takePhoto();
+            return blob && PHOTO_TYPES.includes(blob.type) && blob.size > 0 ? await fitForUpload(blob) : null;
+        } catch {
+            return null;
+        }
+    };
+
+    shoot.addEventListener('click', async () => {
+        if (!stream || video.videoWidth === 0) {
+            return;
+        }
         shoot.disabled = true;
-        canvas.toBlob((blob) => {
-            if (!blob) {
-                status.textContent = '撮影できませんでした。もう一度お試しください。';
-                shoot.disabled = false;
-                return;
-            }
-            discardShot();
-            shot = blob;
-            shotUrl = URL.createObjectURL(blob);
-            still.src = shotUrl;
-            still.hidden = false;
-            video.hidden = true;
-            shoot.hidden = true;
-            retake.hidden = false;
-            use.hidden = false;
-            status.textContent = '文字が読めるか確認し、「この写真を使う」か「撮り直す」を選んでください。';
-            setState('captured');
-            // 確認中はカメラを止める（撮り直すときに再開する）。
-            stopStream();
-        }, 'image/jpeg', JPEG_QUALITY);
+        status.textContent = '撮影しています…';
+        const blob = (await stillPhoto()) ?? (stream ? await frameBlob() : null);
+        if (!blob) {
+            status.textContent = '撮影できませんでした。もう一度お試しください。';
+            shoot.disabled = !stream;
+            return;
+        }
+        showShot(blob);
     });
 
     retake.addEventListener('click', () => {
@@ -205,7 +249,8 @@ function setupReceiptCamera(root) {
             return;
         }
         const stamp = new Date().toISOString().replace(/[^0-9]/g, '').slice(0, 14);
-        captured.push(new File([shot], `camera-${stamp}-${captured.length + 1}.jpg`, { type: 'image/jpeg' }));
+        const extension = { 'image/png': 'png', 'image/webp': 'webp' }[shot.type] ?? 'jpg';
+        captured.push(new File([shot], `camera-${stamp}-${captured.length + 1}.${extension}`, { type: shot.type || 'image/jpeg' }));
         syncInput();
         closeCamera();
         openButton.focus();
