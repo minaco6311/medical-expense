@@ -1,0 +1,9 @@
+[Unit]
+Description=医療費集計ノート: 削除待ちの領収書画像を再試行して削除する
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/medical-expense/app
+ExecStart=/usr/bin/docker compose -f compose.production.yaml exec -T php php artisan receipts:purge-pending --limit=100

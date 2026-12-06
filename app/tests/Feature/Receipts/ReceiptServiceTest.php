@@ -498,7 +498,9 @@ class ReceiptServiceTest extends ReceiptTestCase
 
         foreach ($files as $file) {
             $source = (string) file_get_contents($file);
-            foreach (['temporaryUrl', '->url(', 'Storage::url', 'getClientOriginalName', 'getClientMimeType', 'getClientOriginalExtension', '->getMimeType('] as $forbidden) {
+            // 署名付き URL は認可・所有者確認後に ReceiptStorage の 1 か所だけで発行する。
+            $this->assertSame(basename($file) === 'ReceiptStorage.php' ? 1 : 0, substr_count($source, '->temporaryUrl('), basename($file).' の temporaryUrl');
+            foreach (['->url(', 'Storage::url', 'getClientOriginalName', 'getClientMimeType', 'getClientOriginalExtension', '->getMimeType('] as $forbidden) {
                 $this->assertStringNotContainsString($forbidden, $source, basename($file).' が '.$forbidden.' を使っている');
             }
         }

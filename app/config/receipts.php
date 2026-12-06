@@ -4,6 +4,9 @@
 return [
     'disk' => 'private',
 
+    // S3 のとき、認可・所有者確認の後に発行する署名付き URL の有効期間（秒）。短くして URL の再利用を防ぐ。
+    'signed_url_ttl' => max(10, min(300, (int) env('RECEIPT_URL_TTL', 60))),
+
     'max_bytes' => (int) env('RECEIPT_MAX_BYTES', 10 * 1024 * 1024),
 
     'max_pixels' => (int) env('RECEIPT_MAX_PIXELS', 40_000_000),

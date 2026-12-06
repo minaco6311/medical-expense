@@ -5,13 +5,16 @@ namespace App\Services\Receipts;
 use App\Models\Receipt;
 use App\Models\ReceiptDeletion;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * private ディスク（local / S3）上の領収書画像。URL は発行せず、読み出しは Laravel 経由のストリームのみ。
+ * private ディスク（local / S3）上の領収書画像。公開 URL は発行しない。表示は認可後の短期署名付き URL（S3）か Laravel 経由のストリーム（local）。
  * キーはサーバーが生成するランダム値だけで、receipts/{owner_id}/{40 桁の 16 進}[-preview].{jpg|png|webp}。
  * 所有者 ID をキーに含めるので、削除時に「このキーはこの所有者のもの」と検証できる。
  */
@@ -94,14 +97,52 @@ final class ReceiptStorage
         return $bytes;
     }
 
-    /** 画像のストリーム応答。外部 URL は使わず、キャッシュ・MIME 推測を許さない。 */
-    public function response(Receipt $receipt, bool $preview): StreamedResponse
+    /**
+     * 画像の応答。呼び出し側（ReceiptController）が認証と所有者確認を済ませてから呼ぶ。
+     * S3 など署名付き URL を発行できるディスクでは、短期の Storage::temporaryUrl() へリダイレクトする。
+     * local ディスクでは従来どおり Laravel 経由でストリームする。どちらもキャッシュ・MIME 推測を許さない。
+     */
+    public function response(Receipt $receipt, bool $preview): Response
     {
         $key = $preview ? $receipt->preview_key : $receipt->storage_key;
 
         if (! self::keyBelongsTo($key, $receipt->owner_id)) {
             abort(404);
         }
+
+        $disk = $this->disk();
+        if ($disk instanceof FilesystemAdapter && $disk->providesTemporaryUrls()) {
+            return $this->signedRedirect($disk, $receipt, $key, $preview);
+        }
+
+        return $this->stream($receipt, $key, $preview);
+    }
+
+    /** 署名付き URL を発行して 302 で渡す。リダイレクト自体もキャッシュさせず、URL を Referer に載せない。 */
+    private function signedRedirect(FilesystemAdapter $disk, Receipt $receipt, string $key, bool $preview): RedirectResponse
+    {
+        $mime = $preview ? 'image/jpeg' : $receipt->mime;
+        $extension = $preview ? 'jpg' : pathinfo($key, PATHINFO_EXTENSION);
+
+        try {
+            $url = $disk->temporaryUrl($key, now()->addSeconds((int) config('receipts.signed_url_ttl', 60)), [
+                'ResponseContentType' => $mime,
+                'ResponseContentDisposition' => 'inline; filename="receipt.'.$extension.'"',
+                'ResponseCacheControl' => 'no-store, private',
+            ]);
+        } catch (Throwable) {
+            abort(404);
+        }
+
+        return new RedirectResponse($url, 302, [
+            'Cache-Control' => 'no-store, private',
+            'Pragma' => 'no-cache',
+            'Referrer-Policy' => 'no-referrer',
+        ]);
+    }
+
+    private function stream(Receipt $receipt, string $key, bool $preview): StreamedResponse
+    {
 
         $stream = null;
         try {

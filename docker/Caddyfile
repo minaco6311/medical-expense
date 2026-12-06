@@ -1,0 +1,19 @@
+# 本番の HTTPS 終端。Let's Encrypt の証明書を自動取得・更新し、HTTP は HTTPS へリダイレクトする。
+# アクセスログは出力しない（医療情報を含む URL をログに残さない）。
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# OCR は 1 枚最大 85 秒かかるため、上流の応答待ちに上限を設けない（nginx 側で 130 秒）。
+	reverse_proxy web:8080 {
+		header_up -X-Forwarded-Host
+	}
+}

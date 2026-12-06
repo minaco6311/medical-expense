@@ -6,6 +6,17 @@
 
 <!-- ai-auto:generated -->
 
+## 2026-12-06 AWS本番対応（FILESYSTEM_DISK・署名付きURL・本番Compose）
+
+- 指示: 「医療費集計ノート AWS本番デプロイ実行指示（教材準拠）」。教材要件（Storage経由、FILESYSTEM_DISKでlocal/s3切替、`Storage::temporaryUrl()`、IAMロール、アクセスキーなし、差替え・削除でS3に残さない）に合わせた。
+- `app/config/filesystems.php`: `FILESYSTEM_DISK`（既定 local）で `private` ディスクと既定ディスクを切替え。旧 `PRIVATE_STORAGE_DISK` は廃止。S3ではキー未設定時にSDKの既定認証チェーン（EC2のIAMロール）を使い、書き込みごとに `ServerSideEncryption=AES256` を指定。
+- `ReceiptStorage::response()`: ディスクが署名付きURLを発行できる場合（S3）は、コントローラで認証・所有者確認・Gate認可を済ませた後に `temporaryUrl()`（`RECEIPT_URL_TTL`、既定60秒・10〜300秒に制限）へ302。Content-Type・inline・`no-store` をS3応答に指定し、リダイレクト自体も `no-store`・`Referrer-Policy: no-referrer`。localは従来のストリームを維持。`temporaryUrl` の使用箇所は静的テストで1か所に限定。
+- 差替え・削除は既存の設計を維持: 新画像の保存→DB確定→旧キー削除（失敗時は `receipt_deletions` に登録し `receipts:purge-pending` で再試行）。差替え保存に失敗した場合は旧画像を残す。ゴミ箱（論理削除）は画像を保持し、完全削除・画像のみ削除でS3から消す。
+- `docker/entrypoint.sh`: production で `APP_KEY` 空、`APP_DEBUG`/`MEDICAL_DEMO_AUTH` が false 以外なら起動を中止。`view:clear`→`config:cache`→`view:cache` を実行。
+- 追加: `compose.production.yaml`（MySQL非公開、Caddyに固定IP 172.30.0.10を与え `TRUSTED_PROXIES` に指定、ログローテーション）、`docker/Caddyfile`（Let's Encrypt、HSTS、アクセスログなし）、`.env.production.example`、`deploy/aws/*.json`（EC2信頼ポリシー、`private/*` 限定のS3権限、TLS必須かつ医療用ロールと管理ユーザー以外を拒否するバケットポリシー）、`deploy/systemd/medical-expense-purge.{service,timer}`。
+- 検証: 隔離イメージ `medical-expense-deploy-check-php` を `--network none` で実行し PHPUnit 493件・4,764アサーション成功（署名付きURLの発行・他人/未認証で未発行・削除後に未発行・TTL、S3設定のIAMロール利用を追加）。本番entrypointの3条件（鍵なし・合成ログイン有効で停止、正常時にキャッシュ成功）を確認。
+- 補足: `docker compose up` は既存プロジェクトのネットワークでアドレスプールが枯渇して失敗したため、全体pruneはせず `docker run --network none` で検証した。
+
 ## プロジェクト情報
 
 - プロジェクト：medical-expense

@@ -1,5 +1,11 @@
 # 変更履歴
 
+## 2026-12-06 AWS本番対応（FILESYSTEM_DISK・署名付きURL・本番Compose）
+
+- `FILESYSTEM_DISK` だけでlocal/S3を切替え、S3では認可後に60秒の `Storage::temporaryUrl()` へリダイレクト（`app/config/filesystems.php`、`ReceiptStorage.php`）。
+- 本番用 `compose.production.yaml`・`docker/Caddyfile`・`.env.production.example`・`deploy/`（IAM/バケットポリシー、systemd timer）を追加。PHPUnit 493件成功。
+- プロンプト: 「医療費集計ノート AWS本番デプロイ実行指示（教材準拠）」
+
 ## ローカル版完成・開発の一時終了
 
 - 実装14工程と既存の受入記録を保存。最終のOCR画面変更は `551d471` にコミットし、PHPUnit 488件と隔離したPlaywrightのPC・スマートフォン幅で確認した。

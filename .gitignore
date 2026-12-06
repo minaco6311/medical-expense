@@ -15,3 +15,4 @@ vendor/
 /app/.phpunit.result.cache
 /test-results/
 /playwright-report/
+!.env.production.example

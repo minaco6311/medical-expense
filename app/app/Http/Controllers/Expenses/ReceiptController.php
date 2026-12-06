@@ -13,7 +13,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * 領収書画像の取得（原寸・プレビュー）とアップロード・差替え・削除。画像処理と保存は ReceiptService に任せる。
@@ -26,12 +26,12 @@ final class ReceiptController
         private readonly ReceiptStorage $storage,
     ) {}
 
-    public function show(Request $request, string $expense): StreamedResponse
+    public function show(Request $request, string $expense): Response
     {
         return $this->stream($request, $expense, preview: false);
     }
 
-    public function preview(Request $request, string $expense): StreamedResponse
+    public function preview(Request $request, string $expense): Response
     {
         return $this->stream($request, $expense, preview: true);
     }
@@ -92,7 +92,7 @@ final class ReceiptController
         return is_array($confirm) && in_array($confirm['filed_year'] ?? null, ['1', 1, true, 'on'], true) ? ['filed_year'] : [];
     }
 
-    private function stream(Request $request, string $expense, bool $preview): StreamedResponse
+    private function stream(Request $request, string $expense, bool $preview): Response
     {
         $model = $this->findOwned($request, $expense, 'view');
         $receipt = $this->receipts->find($request->user(), $model);

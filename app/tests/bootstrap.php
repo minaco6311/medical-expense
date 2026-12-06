@@ -21,7 +21,7 @@ $testingEnvironment = [
     'GOOGLE_CLIENT_SECRET' => '',
     'GOOGLE_REDIRECT_URI' => '',
     'GOOGLE_ALLOWED_EMAILS' => '',
-    'PRIVATE_STORAGE_DISK' => 'local',
+    'FILESYSTEM_DISK' => 'local',
     'TRUSTED_PROXIES' => '',
 ];
 
