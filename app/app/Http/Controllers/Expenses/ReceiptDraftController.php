@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Expenses;
 
 use App\Enums\DraftState;
+use App\Http\Requests\DraftTrashSelection;
 use App\Models\CalendarYear;
 use App\Models\FamilyMember;
 use App\Models\ReceiptDraft;
@@ -14,6 +15,7 @@ use App\Services\Receipts\Drafts\ReceiptDraftService;
 use App\Services\Receipts\InvalidReceiptImage;
 use App\Services\Receipts\ReceiptImageProcessor;
 use App\Services\Receipts\ReceiptStorageFailure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +52,7 @@ final class ReceiptDraftController
             'unconfirmedCount' => (clone $base)->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))->count(),
             'drafts' => (clone $base)->with('medicalExpense.receipt')
                 ->whereHas('medicalExpense', fn ($q) => $q->where('status', 'draft'))
-                ->orderByDesc('id')->paginate(25),
+                ->orderByDesc('id')->paginate(DraftTrashSelection::LIMIT),
         ]);
     }
 
@@ -224,6 +226,56 @@ final class ReceiptDraftController
         }
 
         return to_route('drafts.index')->with('status', '下書きをゴミ箱へ移しました。ゴミ箱から復元できます。');
+    }
+
+    public function confirmTrashSelection(DraftTrashSelection $request): View
+    {
+        return $this->trashConfirmationView($request, $this->selectedDrafts($request));
+    }
+
+    public function trashSelection(DraftTrashSelection $request, ExpenseRecorder $recorder): View|RedirectResponse
+    {
+        $drafts = $this->selectedDrafts($request);
+        $confirmed = $this->confirmed($request);
+        if (! in_array('trash_drafts', $confirmed, true)) {
+            return $this->trashConfirmationView($request, $drafts, '確認欄にチェックしてください。');
+        }
+
+        try {
+            $recorder->trashRecords($request->user(), $drafts->pluck('medical_expense_id')->all(), $confirmed, draftOnly: true);
+        } catch (ConfirmationRequired $e) {
+            return $this->trashConfirmationView($request, $drafts, $e->messages['filed_year']);
+        }
+
+        return to_route('drafts.index')->withFragment('pending-heading')
+            ->with('draft_trash_status', $drafts->count().'件の下書きをゴミ箱へ移しました。ゴミ箱から復元できます。');
+    }
+
+    /** @return Collection<int, ReceiptDraft> */
+    private function selectedDrafts(DraftTrashSelection $request): Collection
+    {
+        $ids = $request->validated('draft_ids');
+        $user = $request->user();
+        $drafts = ReceiptDraft::query()->ownedBy($user)->whereKey($ids)
+            ->whereHas('medicalExpense', fn ($query) => $query->ownedBy($user)->where('status', 'draft'))
+            ->with('medicalExpense.receipt')->orderByDesc('id')->get();
+        abort_unless($drafts->count() === count($ids), 404);
+
+        foreach ($drafts as $draft) {
+            Gate::authorize('delete', $draft->medicalExpense);
+        }
+
+        return $drafts;
+    }
+
+    /** @param Collection<int, ReceiptDraft> $drafts */
+    private function trashConfirmationView(DraftTrashSelection $request, Collection $drafts, ?string $error = null): View
+    {
+        $years = $drafts->map(fn (ReceiptDraft $draft) => $draft->medicalExpense->year())->filter()->unique();
+        $filedYears = CalendarYear::query()->ownedBy($request->user())
+            ->whereIn('year', $years)->whereNotNull('filed_at')->orderBy('year')->pluck('year')->all();
+
+        return view('drafts.trash-confirm', compact('drafts', 'filedYears', 'error'));
     }
 
     private function findOwned(Request $request, string $id): ReceiptDraft

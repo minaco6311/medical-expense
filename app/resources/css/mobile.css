@@ -169,6 +169,15 @@
     .receipt-import-result { grid-template-columns: minmax(0, 1fr); }
 }
 
+.receipt-draft-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .75rem; margin-block: .5rem; }
+.receipt-draft-select { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; min-height: 44px; cursor: pointer; }
+.receipt-draft-select[hidden] { display: none; }
+.receipt-draft-info .receipt-draft-select { min-width: 44px; }
+.receipt-draft-bulk button:disabled { cursor: default; }
+@media (max-width: 600px) {
+    .receipt-draft-bulk button { width: 100%; }
+}
+
 .receipt-draft-list { list-style: none; margin: 0; padding: 0; }
 .receipt-draft-row {
     display: flex;

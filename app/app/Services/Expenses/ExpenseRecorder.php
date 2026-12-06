@@ -8,6 +8,7 @@ use App\Models\Receipt;
 use App\Models\ReceiptDeletion;
 use App\Models\User;
 use App\Services\Receipts\ReceiptPurger;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -96,14 +97,29 @@ class ExpenseRecorder
     /** ゴミ箱へ移す（論理削除）。 */
     public function trash(User $owner, MedicalExpense $expense, array $confirmed = [], bool $draftOnly = false): void
     {
-        DB::transaction(function () use ($owner, $expense, $confirmed, $draftOnly): void {
+        $this->trashRecords($owner, [$expense->getKey()], $confirmed, $draftOnly);
+    }
+
+    /**
+     * @param  list<int>  $expenseIds
+     * @param  list<string>  $confirmed
+     */
+    public function trashRecords(User $owner, array $expenseIds, array $confirmed, bool $draftOnly): void
+    {
+        DB::transaction(function () use ($owner, $expenseIds, $confirmed, $draftOnly): void {
             $this->lockOwner($owner);
 
-            $fresh = MedicalExpense::query()->ownedBy($owner)->lockForUpdate()->findOrFail($expense->getKey());
-            abort_if($draftOnly && ! $fresh->isDraft(), 404);
-            $this->assertConfirmed($owner, $confirmed, '削除', [$fresh->year()]);
+            $records = MedicalExpense::query()->ownedBy($owner)->whereKey($expenseIds)
+                ->when($draftOnly, fn ($query) => $query->where('status', 'draft'))
+                ->orderBy('id')->lockForUpdate()->get();
+            if ($records->count() !== count($expenseIds)) {
+                throw (new ModelNotFoundException)->setModel(MedicalExpense::class, $expenseIds);
+            }
+            $this->assertConfirmed($owner, $confirmed, '削除', $records->map(fn (MedicalExpense $expense) => $expense->year())->all());
 
-            $fresh->delete();
+            foreach ($records as $expense) {
+                $expense->delete();
+            }
         });
     }
 

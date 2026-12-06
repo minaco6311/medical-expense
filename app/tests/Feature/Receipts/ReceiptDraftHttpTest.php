@@ -247,6 +247,90 @@ class ReceiptDraftHttpTest extends DraftTestCase
         $this->assertSoftDeleted($expense);
     }
 
+    public function test_bulk_trash_confirms_selection_and_moves_only_checked_drafts_without_erasing_images(): void
+    {
+        $this->fakeOcr();
+        $withImage = $this->oneDraft();
+        $withoutImage = $this->oneDraft();
+        $unselected = $this->oneDraft();
+        $first = $this->expenseOf($withImage);
+        $second = $this->expenseOf($withoutImage);
+        $receipt = $second->receipt;
+        $this->service()->detach($this->alice, $second, $receipt->uuid);
+
+        $selection = ['draft_ids' => [$withImage->id, $withoutImage->id]];
+        $this->actingAs($this->alice)->post(route('drafts.trash.confirm'), $selection)
+            ->assertOk()->assertSee('2件の下書きをゴミ箱へ移す')->assertSee('画像あり')->assertSee('画像なし')
+            ->assertDontSee('下書き #'.$unselected->id);
+        $this->delete(route('drafts.trash.destroy'), $selection)
+            ->assertOk()->assertSee('確認欄にチェックしてください');
+        $this->assertNotSoftDeleted($first);
+        $this->assertNotSoftDeleted($second);
+
+        $this->delete(route('drafts.trash.destroy'), $selection + ['confirm' => ['trash_drafts' => '1']])
+            ->assertRedirect(route('drafts.index').'#pending-heading')
+            ->assertSessionHas('draft_trash_status', '2件の下書きをゴミ箱へ移しました。ゴミ箱から復元できます。');
+        $this->assertSoftDeleted($first);
+        $this->assertSoftDeleted($second);
+        $this->assertNotSoftDeleted($this->expenseOf($unselected));
+        $this->assertTrue($this->disk()->exists($first->receipt->storage_key));
+
+        $this->post(route('expenses.restore', $first))->assertRedirect();
+        $this->get(route('drafts.show', $withImage))->assertOk()->assertSee('3,600円');
+        $this->get(route('expenses.receipt.show', $first))->assertOk();
+    }
+
+    public function test_bulk_trash_rejects_a_mixed_selection_when_a_draft_is_no_longer_eligible(): void
+    {
+        $this->fakeOcr();
+        $mine = $this->oneDraft();
+        $confirmed = $this->oneDraft();
+        $theirs = $this->oneDraft(owner: $this->bob);
+        $this->confirm($confirmed, ['confirm' => ['duplicate' => '1']])->assertRedirect(route('drafts.index'));
+
+        foreach ([$theirs->id, $confirmed->id, 999999] as $ineligibleId) {
+            $payload = ['draft_ids' => [$mine->id, $ineligibleId], 'confirm' => ['trash_drafts' => '1']];
+            $this->post(route('drafts.trash.confirm'), $payload)->assertNotFound();
+            $this->delete(route('drafts.trash.destroy'), $payload)->assertNotFound();
+            $this->assertNotSoftDeleted($this->expenseOf($mine));
+        }
+    }
+
+    public function test_bulk_trash_leaves_every_draft_untouched_until_filed_year_changes_are_confirmed(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+        $filed = $this->oneDraft();
+        $filedExpense = $this->expenseOf($filed);
+        $filedExpense->forceFill(['paid_on' => '2026-03-05'])->save();
+        $this->registerYear(2026, filed: true);
+
+        $selection = ['draft_ids' => [$draft->id, $filed->id]];
+        $this->actingAs($this->alice)->post(route('drafts.trash.confirm'), $selection)
+            ->assertOk()->assertSee('申告済みの2026年の記録');
+        $this->delete(route('drafts.trash.destroy'), $selection + ['confirm' => ['trash_drafts' => '1']])
+            ->assertOk()->assertSee('申告内容に影響しないか確認してください');
+        $this->assertNotSoftDeleted($filedExpense);
+        $this->assertNotSoftDeleted($this->expenseOf($draft));
+
+        $this->delete(route('drafts.trash.destroy'), $selection + ['confirm' => ['trash_drafts' => '1', 'filed_year' => '1']])
+            ->assertRedirect(route('drafts.index').'#pending-heading');
+        $this->assertSoftDeleted($filedExpense);
+        $this->assertSoftDeleted(MedicalExpense::withTrashed()->findOrFail($draft->medical_expense_id));
+    }
+
+    public function test_bulk_trash_validates_empty_and_duplicate_selections(): void
+    {
+        $this->fakeOcr();
+        $draft = $this->oneDraft();
+        $this->actingAs($this->alice)->post(route('drafts.trash.confirm'), [])
+            ->assertRedirect(route('drafts.index'))->assertSessionHasErrors('draft_ids');
+        $this->delete(route('drafts.trash.destroy'), [
+            'draft_ids' => [$draft->id, $draft->id], 'confirm' => ['trash_drafts' => '1'],
+        ])->assertRedirect(route('drafts.index'))->assertSessionHasErrors('draft_ids.0');
+        $this->assertNotSoftDeleted($this->expenseOf($draft));
+    }
+
     public function test_review_remains_usable_after_the_receipt_image_is_deleted(): void
     {
         $this->fakeOcr();

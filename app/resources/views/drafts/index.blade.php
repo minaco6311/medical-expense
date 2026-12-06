@@ -82,13 +82,30 @@
 
     <section class="app-panel" aria-labelledby="pending-heading">
         <h2 id="pending-heading">未確認の下書き（続きから確認する）</h2>
+        @if (session('draft_trash_status'))
+            <p role="status">{{ session('draft_trash_status') }}</p>
+        @endif
         <p><a href="{{ route('expenses.trash') }}">ゴミ箱を開く</a></p>
+        @if ($drafts->isNotEmpty())
+            <form id="draft-trash-selection" class="receipt-draft-bulk" method="POST" action="{{ route('drafts.trash.confirm') }}">
+                @csrf
+                <label class="receipt-draft-select" hidden data-draft-select-page>
+                    <input type="checkbox"> このページをすべて選択
+                </label>
+                <span aria-live="polite" data-draft-selected-count></span>
+                <button type="submit">選択した下書きをゴミ箱へ</button>
+            </form>
+        @endif
         @forelse ($drafts as $draft)
             @if ($loop->first)
                 <ul class="receipt-draft-list" role="list">
             @endif
             <li class="receipt-draft-row">
                 <div class="receipt-draft-info">
+                    <label class="receipt-draft-select">
+                        <input type="checkbox" form="draft-trash-selection" name="draft_ids[]" value="{{ $draft->id }}">
+                        <span class="visually-hidden">下書き #{{ $draft->id }} を選択</span>
+                    </label>
                     <a href="{{ route('drafts.show', $draft) }}">下書き #{{ $draft->id }}</a>
                     <span data-draft-state="{{ $draft->id }}">{{ $draft->state->label() }}</span>
                     @if ($draft->failureMessage())

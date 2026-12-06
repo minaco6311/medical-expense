@@ -55,3 +55,29 @@ document.querySelectorAll('[data-ocr-fill]').forEach((button) => {
         }
     });
 });
+
+const draftTrashSelection = document.getElementById('draft-trash-selection');
+if (draftTrashSelection) {
+    const options = [...draftTrashSelection.elements].filter(input => input.name === 'draft_ids[]');
+    const pageLabel = draftTrashSelection.querySelector('[data-draft-select-page]');
+    const selectPage = pageLabel.querySelector('input');
+    const count = draftTrashSelection.querySelector('[data-draft-selected-count]');
+    const submit = draftTrashSelection.querySelector('button[type=submit]');
+
+    const updateSelection = () => {
+        const selected = options.filter(input => input.checked).length;
+        count.textContent = `${selected}件選択中`;
+        submit.disabled = selected === 0;
+        selectPage.checked = selected === options.length;
+        selectPage.indeterminate = selected > 0 && selected < options.length;
+    };
+
+    pageLabel.hidden = false;
+    selectPage.addEventListener('change', () => {
+        options.forEach(input => { input.checked = selectPage.checked; });
+        updateSelection();
+    });
+    options.forEach(input => input.addEventListener('change', updateSelection));
+    window.addEventListener('pageshow', updateSelection);
+    updateSelection();
+}

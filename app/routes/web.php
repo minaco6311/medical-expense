@@ -94,6 +94,8 @@ Route::middleware(['auth', EnsureAccountStillAllowed::class])->group(function ()
         ->where(['draft' => '[0-9]+'])->group(function (): void {
             Route::get('/', 'index')->name('index');
             Route::post('/', 'store')->name('store');
+            Route::post('/trash/confirm', 'confirmTrashSelection')->name('trash.confirm');
+            Route::delete('/trash', 'trashSelection')->name('trash.destroy');
             Route::get('/{draft}', 'show')->name('show');
             Route::delete('/{draft}', 'destroy')->name('destroy');
             Route::post('/{draft}/run', 'run')->middleware('throttle:30,1')->name('run');
