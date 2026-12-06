@@ -6,6 +6,17 @@
 
 <!-- ai-auto:generated -->
 
+## 2026-12-06 背面カメラをページ内で直接起動する
+
+- 報告: 本番のスマートフォン実機で「背面カメラ」を押すと写真フォルダが開き、「画像選択」と同じ動作になる。
+- 原因: 撮影は `<input type="file" accept="image/jpeg,image/png,image/webp" capture="environment">` だけで実装していた。`capture` はブラウザへのヒントで、iOS Safari・Chrome、PWA、Android 14以降の写真ピッカーなどでは、MIMEを個別に列挙した `accept` との組み合わせで無視され、ライブラリや選択シートが開くことがある。ブラウザの実装に依存するため、属性の調整だけでは確実に起動できない。
+- 対応: `resources/js/receipt-camera.js` を追加。HTTPS・getUserMedia・`<dialog>`・`DataTransfer` が使える場合は「背面カメラを起動」ボタンを表示し、`facingMode: {ideal: 'environment'}`、理想解像度3840×2160、音声なしでカメラを起動する。撮影はvideoのフレームをcanvasに描画してJPEG（品質0.92）にし、確認画面で「撮り直す」「この写真を使う」を選ぶ。使用した写真は既存の `#camera`（`images[]`）にDataTransferで入れ、従来のフォーム送信・OCR・S3保存に渡す（サーバー側は変更なし）。続けて撮影でき、上限は `RECEIPT_BATCH_MAX`。
+- カメラの停止: 撮影後の確認中、使用・キャンセル・Esc・ダイアログを閉じたとき、`visibilitychange`（hidden）と `pagehide` で全トラックを `stop()` し、`srcObject` を外す。表示に戻ったときは確認中でなければ再開する。
+- 許可拒否・カメラなし・使用中などのエラーは日本語で案内し、「端末のカメラアプリで撮影」で `#camera` のinputを開く。getUserMediaを使えない環境では従来のinputをそのまま表示する。inputの `accept` は `image/*` に変更（端末のカメラを開きやすくする。形式・容量の検証はサーバー側で従来どおり）。「写真ライブラリ・ファイルから選ぶ」は変更なし。
+- 検証: 隔離Compose `medical-expense-camera-check`（アドレスプール枯渇のため10.231.50.0/24を明示したoverrideをscratchpadに置いて使用）で PHPUnit 493件・4,769アサーション成功。新しい `tests/browser/camera.mjs`（Chromiumの疑似カメラ）で375px・1440pxの起動・撮影・撮り直し・使用・キャンセル・Esc・トラック停止・取り込みとOCR、許可拒否時のフォールバック、非対応環境の表示が成功。既存の acceptance（1440・375px）、mobile-layout（各幅22画面）、PWAも成功。
+- 同時に修正: Composeが `AWS_DEFAULT_REGION` に空文字を渡すと `env()` の既定値が効かずリージョンが空になるため、`env('AWS_DEFAULT_REGION') ?: 'ap-northeast-1'` に変更した。
+- 実機のカメラ起動（iPhone Safari・Chrome、Android Chrome、PWA）は自動テストでは確認できないため、再デプロイ後に利用者が確認する。
+
 ## 2026-12-06 AWS本番対応（FILESYSTEM_DISK・署名付きURL・本番Compose）
 
 - 指示: 「医療費集計ノート AWS本番デプロイ実行指示（教材準拠）」。教材要件（Storage経由、FILESYSTEM_DISKでlocal/s3切替、`Storage::temporaryUrl()`、IAMロール、アクセスキーなし、差替え・削除でS3に残さない）に合わせた。

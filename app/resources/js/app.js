@@ -1,4 +1,5 @@
 import './receipt-ocr.js';
+import './receipt-camera.js';
 import './pwa.js';
 import './excel-export.js';
 import '../css/theme.css';

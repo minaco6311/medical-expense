@@ -1,5 +1,11 @@
 # 変更履歴
 
+## 2026-12-06 背面カメラをページ内で直接起動する
+
+- 「背面カメラ」で写真フォルダが開く不具合を修正。getUserMediaで背面カメラを起動し、撮影・撮り直し・キャンセルと終了時の停止に対応（`resources/js/receipt-camera.js`、`drafts/index.blade.php`）。
+- 非対応・拒否時は `accept="image/*" capture="environment"` のinputに切り替える。Playwright `tests/browser/camera.mjs` を追加。
+- プロンプト: 「『背面カメラ』を押してもカメラが起動せず、写真フォルダが開きます」
+
 ## 2026-12-06 AWS本番対応（FILESYSTEM_DISK・署名付きURL・本番Compose）
 
 - `FILESYSTEM_DISK` だけでlocal/S3を切替え、S3では認可後に60秒の `Storage::temporaryUrl()` へリダイレクト（`app/config/filesystems.php`、`ReceiptStorage.php`）。

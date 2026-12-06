@@ -58,9 +58,39 @@
             @csrf
             <input type="hidden" name="operation_id" value="{{ $operationId }}">
 
-            <div>
-                <label for="camera">カメラで撮影する（背面カメラ）</label>
-                <input id="camera" name="images[]" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+            <div class="receipt-camera" data-receipt-camera data-batch-max="{{ $batchMax }}">
+                {{-- 対応ブラウザでは getUserMedia で背面カメラを直接起動する。撮影した写真は下の input に入れて従来どおり送信する。 --}}
+                <p class="receipt-camera-heading" data-camera-enhanced hidden>カメラで撮影する（背面カメラ）</p>
+                <button type="button" class="button receipt-camera-open" data-camera-open hidden>
+                    <x-ui-icon name="camera" />
+                    <span data-camera-open-label>背面カメラを起動</span>
+                </button>
+                <p class="receipt-camera-summary" data-camera-summary role="status" aria-live="polite" hidden></p>
+                <button type="button" class="button button-secondary" data-camera-clear hidden>撮影した写真を取り消す</button>
+
+                {{-- getUserMedia を使えない環境では、端末のカメラアプリを開く input をそのまま使う。 --}}
+                <div data-camera-native>
+                    <label for="camera">カメラで撮影する（背面カメラ）</label>
+                    <input id="camera" name="images[]" type="file" accept="image/*" capture="environment">
+                </div>
+
+                <dialog class="receipt-camera-dialog" data-camera-dialog aria-labelledby="camera-dialog-title">
+                    <div class="receipt-camera-frame">
+                        <h2 id="camera-dialog-title">領収書を撮影</h2>
+                        <div class="receipt-camera-stage">
+                            <video data-camera-video playsinline muted autoplay aria-label="背面カメラの映像"></video>
+                            <img data-camera-still alt="撮影した領収書（確認用）" hidden>
+                        </div>
+                        <p class="receipt-camera-status" data-camera-status role="status" aria-live="polite"></p>
+                        <div class="receipt-camera-actions">
+                            <button type="button" class="button" data-camera-shoot disabled>撮影する</button>
+                            <button type="button" class="button button-secondary" data-camera-retake hidden>撮り直す</button>
+                            <button type="button" class="button" data-camera-use hidden>この写真を使う</button>
+                            <button type="button" class="button button-secondary" data-camera-fallback hidden>端末のカメラアプリで撮影</button>
+                            <button type="button" class="button button-secondary" data-camera-cancel>キャンセル</button>
+                        </div>
+                    </div>
+                </dialog>
             </div>
             <div>
                 <label for="library">写真ライブラリ・ファイルから選ぶ（複数可）</label>
