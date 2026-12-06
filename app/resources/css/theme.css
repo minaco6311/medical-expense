@@ -190,3 +190,8 @@ td form { margin-block-start: .25rem; }
     .receipt-camera-stage { min-height: 0; }
 }
 .receipt-camera [hidden], .receipt-camera-dialog [hidden] { display: none !important; }
+.receipt-camera-stage { position: relative; }
+.receipt-camera-stage canvas { width: 100%; max-height: 62dvh; object-fit: contain; }
+.receipt-camera-stage.is-flash::after { content: ""; position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; animation: receipt-camera-flash .18s ease-out; }
+@keyframes receipt-camera-flash { from { opacity: .85; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .receipt-camera-stage.is-flash::after { animation: none; } }

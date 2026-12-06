@@ -70,8 +70,13 @@ for (const viewport of viewports) {
     assert.deepEqual(constraints.video.facingMode, { ideal: 'environment' }, '背面カメラを要求する');
     assert.equal(constraints.audio, false);
 
-    await dialog.getByRole('button', { name: '撮影する' }).click();
-    await page.waitForFunction(() => document.querySelector('[data-receipt-camera]').dataset.cameraState === 'captured');
+    // シャッターは押した瞬間に画像を固定する（JPEG 変換を待たない）。
+    const shutterMs = await page.evaluate(() => {
+        const started = performance.now();
+        document.querySelector('[data-camera-shoot]').click();
+        return document.querySelector('[data-receipt-camera]').dataset.cameraState === 'captured' ? performance.now() - started : -1;
+    });
+    assert.ok(shutterMs >= 0 && shutterMs < 300, `シャッターから表示まで ${shutterMs}ms`);
     assert.equal(await dialog.getByRole('img', { name: '撮影した領収書（確認用）' }).isVisible(), true);
     assert.equal(await liveTracks(page), 0, '確認中はカメラを止める');
     assert.ok(await allStopped(page));

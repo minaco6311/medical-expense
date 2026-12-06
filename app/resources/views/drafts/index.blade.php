@@ -79,7 +79,7 @@
                         <h2 id="camera-dialog-title">領収書を撮影</h2>
                         <div class="receipt-camera-stage">
                             <video data-camera-video playsinline muted autoplay aria-label="背面カメラの映像"></video>
-                            <img data-camera-still alt="撮影した領収書（確認用）" hidden>
+                            <canvas data-camera-still role="img" aria-label="撮影した領収書（確認用）" hidden></canvas>
                         </div>
                         <p class="receipt-camera-status" data-camera-status role="status" aria-live="polite"></p>
                         <div class="receipt-camera-actions">

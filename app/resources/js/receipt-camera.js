@@ -6,8 +6,7 @@
  * - 画像はサーバーへ送信するまで端末内だけで扱い、カメラは閉じたとき・画面を離れたときに必ず停止する。
  * - getUserMedia を使えない環境、または利用者が拒否した場合は、端末のカメラアプリを開く input に切り替える。
  */
-const JPEG_QUALITY = 0.95;
-const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const JPEG_QUALITY = 0.92;
 
 const supportsDirectCamera = () => window.isSecureContext
     && typeof navigator.mediaDevices?.getUserMedia === 'function'
@@ -36,25 +35,6 @@ const cameraErrorMessage = (error) => {
     }
 };
 
-// 高画素のセンサーでもサーバーの上限（画素数・容量）に収まるよう、長辺 MAX_EDGE に縮める。
-const MAX_EDGE = 4096;
-const MAX_BYTES = 8 * 1024 * 1024;
-async function fitForUpload(blob) {
-    const bitmap = await createImageBitmap(blob);
-    const longEdge = Math.max(bitmap.width, bitmap.height);
-    if (longEdge <= MAX_EDGE && blob.size <= MAX_BYTES) {
-        bitmap.close();
-        return blob;
-    }
-    const scale = Math.min(1, MAX_EDGE / longEdge);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
-}
-
 function setupReceiptCamera(root) {
     const input = root.querySelector('#camera');
     const dialog = root.querySelector('[data-camera-dialog]');
@@ -75,7 +55,8 @@ function setupReceiptCamera(root) {
     let stream = null;
     let starting = null;
     let shot = null;
-    let shotUrl = null;
+    let shotToken = 0;
+    const stage = root.querySelector('.receipt-camera-stage');
     const captured = [];
 
     const setState = (state) => {
@@ -93,13 +74,12 @@ function setupReceiptCamera(root) {
     };
 
     const discardShot = () => {
-        if (shotUrl) {
-            URL.revokeObjectURL(shotUrl);
-        }
+        shotToken += 1; // 変換中の古い写真は使わない
         shot = null;
-        shotUrl = null;
-        still.removeAttribute('src');
+        still.width = 0;
+        still.height = 0;
         still.hidden = true;
+        use.disabled = true;
     };
 
     const showLive = () => {
@@ -185,57 +165,43 @@ function setupReceiptCamera(root) {
         void startStream();
     });
 
-    const showShot = (blob) => {
+    // シャッターを押した瞬間の映像をその場で固定して表示する（待ち時間なし）。
+    // JPEG への変換は表示の後に行い、終わるまで「この写真を使う」だけを待たせる。
+    shoot.addEventListener('click', () => {
+        if (!stream || video.videoWidth === 0) {
+            return;
+        }
         discardShot();
-        shot = blob;
-        shotUrl = URL.createObjectURL(blob);
-        still.src = shotUrl;
+        const token = shotToken;
+        still.width = video.videoWidth;
+        still.height = video.videoHeight;
+        still.getContext('2d').drawImage(video, 0, 0, still.width, still.height);
         still.hidden = false;
         video.hidden = true;
         shoot.hidden = true;
         retake.hidden = false;
         use.hidden = false;
+        use.disabled = true;
+        stage.classList.remove('is-flash');
+        void stage.offsetWidth; // アニメーションを毎回やり直す
+        stage.classList.add('is-flash');
+        navigator.vibrate?.(30);
         status.textContent = '文字が読めるか確認し、「この写真を使う」か「撮り直す」を選んでください。';
         setState('captured');
         // 確認中はカメラを止める（撮り直すときに再開する）。
         stopStream();
-    };
 
-    const frameBlob = () => new Promise((resolve) => {
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-        canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY);
-    });
-
-    // 対応環境（Android の Chrome など）では、映像のフレームではなくセンサーの静止画で撮る。
-    const stillPhoto = async () => {
-        const track = stream?.getVideoTracks()[0];
-        if (typeof window.ImageCapture !== 'function' || !track) {
-            return null;
-        }
-        try {
-            const blob = await new window.ImageCapture(track).takePhoto();
-            return blob && PHOTO_TYPES.includes(blob.type) && blob.size > 0 ? await fitForUpload(blob) : null;
-        } catch {
-            return null;
-        }
-    };
-
-    shoot.addEventListener('click', async () => {
-        if (!stream || video.videoWidth === 0) {
-            return;
-        }
-        shoot.disabled = true;
-        status.textContent = '撮影しています…';
-        const blob = (await stillPhoto()) ?? (stream ? await frameBlob() : null);
-        if (!blob) {
-            status.textContent = '撮影できませんでした。もう一度お試しください。';
-            shoot.disabled = !stream;
-            return;
-        }
-        showShot(blob);
+        still.toBlob((blob) => {
+            if (token !== shotToken) {
+                return;
+            }
+            if (!blob) {
+                status.textContent = '撮影できませんでした。「撮り直す」を押してください。';
+                return;
+            }
+            shot = blob;
+            use.disabled = false;
+        }, 'image/jpeg', JPEG_QUALITY);
     });
 
     retake.addEventListener('click', () => {
